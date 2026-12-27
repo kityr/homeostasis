@@ -6,6 +6,10 @@ import dev.kityr.homeostasis.data.backup.backupFromJson
 import dev.kityr.homeostasis.data.backup.backupToJson
 import dev.kityr.homeostasis.data.settings.settingsFromJson
 import dev.kityr.homeostasis.data.settings.settingsToJson
+import dev.kityr.homeostasis.data.zero.ZeroData
+import dev.kityr.homeostasis.data.zero.ZeroMergeSummary
+import dev.kityr.homeostasis.data.zero.zeroDataMerge
+import dev.kityr.homeostasis.data.zero.zeroExportZip
 import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
@@ -54,6 +58,17 @@ data class BackupSummary(
 data class BackupImportResult(
     val status: StoreStatus,
     val summary: BackupSummary = BackupSummary(),
+)
+
+data class StoreZeroImportResult(
+    val status: StoreStatus,
+    val summary: ZeroMergeSummary = ZeroMergeSummary(),
+)
+
+data class StoreZeroExportResult(
+    val status: StoreStatus,
+    val bytes: ByteArray? = null,
+    val error: String = "",
 )
 
 data class SettingsResult(
@@ -709,6 +724,97 @@ class Store private constructor(
             }
         }
         return BackupImportResult(status, if (status == StoreStatus.OK) summary else BackupSummary())
+    }
+
+    // ---- Zero interchange ----
+
+    fun exportZero(): StoreZeroExportResult {
+        val fastsResult = fasts()
+        if (fastsResult.status != StoreStatus.OK) {
+            return StoreZeroExportResult(fastsResult.status, error = lastError)
+        }
+        val weightsResult = weights()
+        if (weightsResult.status != StoreStatus.OK) {
+            return StoreZeroExportResult(weightsResult.status, error = lastError)
+        }
+        val moodsResult = moods()
+        if (moodsResult.status != StoreStatus.OK) {
+            return StoreZeroExportResult(moodsResult.status, error = lastError)
+        }
+        val data = ZeroData(
+            fasts = fastsResult.items.toMutableList(),
+            weights = weightsResult.items.toMutableList(),
+            moods = moodsResult.items.toMutableList(),
+        )
+        val exported = zeroExportZip(data)
+        if (exported.status != dev.kityr.homeostasis.data.zero.ZeroStatus.OK) {
+            lastError = "zero export failed"
+            return StoreZeroExportResult(StoreStatus.ERR_IO, error = exported.error)
+        }
+        return StoreZeroExportResult(StoreStatus.OK, bytes = exported.bytes)
+    }
+
+    fun importZero(incoming: ZeroData): StoreZeroImportResult {
+        val fastsResult = fasts()
+        if (fastsResult.status != StoreStatus.OK) {
+            return StoreZeroImportResult(fastsResult.status)
+        }
+        val weightsResult = weights()
+        if (weightsResult.status != StoreStatus.OK) {
+            return StoreZeroImportResult(weightsResult.status)
+        }
+        val moodsResult = moods()
+        if (moodsResult.status != StoreStatus.OK) {
+            return StoreZeroImportResult(moodsResult.status)
+        }
+        val existing = ZeroData(
+            fasts = fastsResult.items.toMutableList(),
+            weights = weightsResult.items.toMutableList(),
+            moods = moodsResult.items.toMutableList(),
+        )
+        val fastStart = existing.fasts.size
+        val weightStart = existing.weights.size
+        val moodStart = existing.moods.size
+        val summary = zeroDataMerge(existing, incoming)
+
+        var status = StoreStatus.OK
+        try {
+            driver.exec("BEGIN")
+            var i = fastStart
+            while (i < existing.fasts.size) {
+                status = insertFastInternal(existing.fasts[i], preserveId = false).status
+                if (status != StoreStatus.OK) break
+                i++
+            }
+            i = weightStart
+            while (status == StoreStatus.OK && i < existing.weights.size) {
+                status = insertWeightInternal(existing.weights[i], preserveId = false).status
+                i++
+            }
+            i = moodStart
+            while (status == StoreStatus.OK && i < existing.moods.size) {
+                status = insertMoodInternal(existing.moods[i], preserveId = false).status
+                i++
+            }
+            if (status == StoreStatus.OK) {
+                driver.exec("COMMIT")
+            } else {
+                try {
+                    driver.exec("ROLLBACK")
+                } catch (_: Exception) {
+                }
+            }
+        } catch (e: Exception) {
+            status = setSqliteError("import zero", e)
+            try {
+                driver.exec("ROLLBACK")
+            } catch (_: Exception) {
+            }
+        }
+        return StoreZeroImportResult(
+            status,
+            if (status == StoreStatus.OK) summary else ZeroMergeSummary(),
+        )
     }
 
     fun saveSettingsForBackup(settings: Settings): StoreStatus = saveSettings(settings)

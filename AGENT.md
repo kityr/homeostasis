@@ -23,10 +23,11 @@ status log. Update these documents on every architectural change.
   manifest's `20000000`).
 - **SDK**: `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, build-tools
   37.0.0.
-- **Persistence**: `androidx.sqlite` / `sqlite-framework` against the existing
-  `files/homeostasis.db` schema (do not switch to Room unless schema/ID and
-  migration tests stay exact). Settings stored as a JSON document in the
-  `settings` table. Volatile in-memory fallback on open/migrate failure.
+- **Persistence**: `SqlDriver` abstraction over the existing
+  `files/homeostasis.db` schema: Android uses `android.database.sqlite.SQLiteDatabase`,
+  JVM tests use the test-only `sqlite-jdbc` driver. Do not switch to Room unless
+  schema/ID and migration tests stay exact. Settings stored as a JSON document
+  in the `settings` table. Volatile in-memory fallback on open/migrate failure.
 - **Time**: `domain.time` uses the captured-offset `Timestamp(epochMs,
   offsetMin)` model; local bucketing must never read the device timezone.
   `java.time` may be used internally when semantics match.
@@ -39,8 +40,8 @@ status log. Update these documents on every architectural change.
 - **Files**: Storage Access Framework via `ActivityResultContracts` with
   default names `zero-fasting-data.zip` and `homeostasis-backup.json`.
 - **Testing**: JUnit4 + `kotlin-test` for pure domain/store/interchange tests
-  (JVM, fast); Compose UI tests under `app/src/androidTest`; screenshot goldens
-  to be added in M4.
+  (JVM, fast; store tests run real SQLite via test-only `sqlite-jdbc`); Compose
+  UI tests under `app/src/androidTest`; screenshot goldens to be added in M4.
 - **JSON/zip**: `kotlinx.serialization` for JSON; ZipCrypto + raw deflate must
   be ported explicitly for Zero archives (`java.util.zip` cannot decrypt them).
 - **License**: GPL-3.0-only (see `LICENSE`).
@@ -66,18 +67,31 @@ app/
       ui/                 Compose shell, screens, components, theme
         theme/            palette (Color.kt), dimens, typography, theme
       domain/
-        time/             LocalDate, Timestamp, ISO weeks, parsing
+        time/             LocalDate, Timestamp, ISO weeks, parsing, Zone.kt (java.time)
         units/            kg/lb, cm/in conversions
         model/            Meal, WeightEntry, Fast, MoodEntry, Settings defaults
-        ...               validate, format, energy, goal, budget, trend,
-                          fasting, view, history, stats, ai_parse (M1)
-      data/               SQLite store, settings JSON, backup, Zero (M2/M3)
-      platform/           Health Connect, SAF, HTTP, image (M7)
+        format/           §7.6 formatting strings (unicode minus, grouping, clock)
+        validate/         §4.6 form parsing/validation and exact errors
+        energy/           BMR, TDEE fallbacks, BMI, healthy range/presets
+        goal/             rate/date derivation, notices
+        budget/           clamps, weekly tracker, week-budget lock
+        trend/            Kalman local-linear trend, damping, ETA, forecast
+        fasting/          occasions, gaps, derived fasts, timers, backfill
+        view/             dashboard view models, chart paths
+        history/          newest-first timeline model
+        stats/            weight chart/BMI, intake bars, fast stats
+        ai/               lenient AI estimate parser, request builders, totals
+      data/
+        settings/         settings JSON codec (reference document shape)
+        store/            SqlDriver, Android SQL driver, Store (schema/CRUD/settings)
+        backup/           JSON backup v1 encode/decode + §6.3 dedupe
+        zero/             Zero mapping, merge, ISO-8601, ZipCrypto + zip reader/writer
+      platform/           Health Connect, SAF, HTTP/image (M7)
     res/
       font/               jetbrains_mono_regular.ttf, jetbrains_mono_bold.ttf
       values/             strings, colors, base theme
   src/test/
-    java/                 JUnit domain/store/interchange tests
+    java/                 JUnit domain/store/interchange tests (+ JdbcSqlDriver)
     resources/fixtures/   zero fixture zip (copied from C repo)
   src/androidTest/        Compose UI tests
 gradle/libs.versions.toml version catalog

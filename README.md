@@ -11,12 +11,11 @@ This repository replaces the earlier C / SDL3 implementation
 
 ## Current status
 
-- **M0 (scaffold & build pipeline): complete** — Gradle Kotlin DSL project,
-  Compose shell, theme tokens, fonts, fixture, unit/UI test setup, debug APK and
-  lint green.
-- **M1 (pure domain core): in progress** — `domain.time`, `domain.units`, and
-  `domain.model` foundations ported with 15 passing JUnit tests. Remaining
-  domain modules are listed in `PLAN.md`.
+- **M0–M3 complete** — Gradle/Compose scaffold, the full pure domain core
+  (106 domain tests, 126 total), SQLite store with exact C schema compatibility, and
+  JSON backup + Zero import/export (including ZipCrypto) ported and green.
+- **Next:** M4 Compose design system and UI primitives, then M5–M8 screens,
+  Android platform integration, and device verification.
 
 ## Build and test
 

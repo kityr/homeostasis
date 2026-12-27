@@ -7,8 +7,8 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0 complete; M1 in progress** |
-| Unit tests | **15 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M3 complete** |
+| Unit tests | **126 green** (`testDebugUnitTest`) |
 | Build | `:app:assembleDebug` successful — 14 MB debug APK |
 | Lint | `:app:lintDebug` green (warnings only) |
 | UI test compile | `:app:compileDebugAndroidTestKotlin` successful |
@@ -20,9 +20,9 @@ specified in `SPEC.md`.
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 | Repo scaffold, Gradle pipeline, Compose shell, theme seed, fixtures | ✅ done |
-| M1 | Pure domain core | 🚧 in progress |
-| M2 | Store and persistence | ⬜ |
-| M3 | Interchange (backup + Zero) | ⬜ |
+| M1 | Pure domain core | ✅ done |
+| M2 | Store and persistence | ✅ done |
+| M3 | Interchange (backup + Zero) | ✅ done |
 | M4 | Compose design system + primitives | ⬜ |
 | M5 | Dashboard, sheets, state, motion | ⬜ |
 | M6 | History, statistics, settings screens | ⬜ |
@@ -63,16 +63,55 @@ specified in `SPEC.md`.
   `Settings` with exact C defaults and fast helpers.
 - 15 JUnit tests across `TimeTest`, `UnitsTest`, `ModelDefaultsTest`.
 
+### M1 — Pure domain core (complete)
+- Ported all pure domain modules with their C test vectors: `format`, `validate`,
+  `energy`, `goal`, `budget`, `trend` (Kalman, outlier gate/reacquire, damping,
+  ETA, goal line/projection, forecast), `fasting` (occasions, gaps, derived
+  fasts, classic/meal-log timers, backfill), `view` (dashboard strings and chart
+  paths), `history`, `stats` (weight chart/BMI, intake bars, fast stats),
+  `ai_parse` (lenient contract parser, request builders, totals/prefill),
+  and `tz` offset lookup via `java.time`.
+- Settings JSON codec lives in `data.settings` with the reference document
+  shape (snake_case enums, ISO dates, nullable `week_budget`).
+- 106 domain unit tests green across 14 test classes.
+
+### M2 — Store and persistence (complete)
+- `data.store.Store` uses a small `SqlDriver` abstraction: Android driver on
+  `android.database.sqlite.SQLiteDatabase`, JVM test driver on `sqlite-jdbc`
+  (test-only dependency) so real SQLite runs under JUnit.
+- Exact schema v1 DDL and `schema_version` migration runner; CRUD for meals,
+  weights, fasts, moods with reference ordering/failure semantics; settings
+  JSON persistence; data-dir resolution; volatile in-memory fallback on open or
+  migration failure.
+- Migration test builds a C-shaped database (same DDL, rows, IDs, settings
+  document), opens it with the Kotlin store, verifies reads and writes.
+- 9 store tests green.
+
+### M3 — Interchange (complete)
+- `data.backup`: pretty JSON backup v1 encode/decode, §6.3 dedupe keys, merge
+  import, restore preserving explicit record IDs, settings payload, error
+  mapping (format/version/JSON). 4 backup tests green.
+- `data.zero`: ISO-8601 parse/format, biodata + `firestore.json` overlay
+  (notes/mood/goal hours/timezones), stable IDs via FNV-1a, merge dedupe,
+  unencrypted Zero export zip, and a custom zip central-directory reader with
+  ZipCrypto decryption + raw deflate for encrypted fixtures.
+- Real encrypted Zero fixture verified: 1054 fasts / 3 weights / 3 moods after
+  password unlock; self-merge skips 1060 duplicates. 7 Zero tests green.
+
 ## Next up
 
-1. Continue M1: port `validate`, `format`, `energy`, `goal`, `budget`, `trend`,
-   `fasting`, `view`, `history`, `stats`, `ai_parse` with their C test vectors.
-2. Start M2 store DDL/CRUD + settings JSON and the C-DB upgrade test.
+1. Start M4: finalize Compose design-system tokens/primitives (segmented meter,
+   controls, sheet scaffold, chart canvases) and screenshot/golden test setup.
+2. Then M5: dashboard, logging/AI/backfill sheets, single state holder, motion.
 
 ## Known caveats / deferred
 
 - Screenshot/golden test tooling (Roborazzi/Paparazzi or instrumented goldens)
   is planned for M4; only UI test compilation is wired in M0.
+- Backup/Zero UI wiring (SAF file dialogs, password prompt, DATA card) belongs
+  to M6/M7; M3 delivers the pure interchange layer and store methods.
+- Store unit tests use `sqlite-jdbc` as a test-only dependency; device/emulator
+  SQLite is exercised when UI/platform wiring lands.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as
   fallback repositories in `settings.gradle.kts`.
 - Release minification is configured but not yet validated with a release APK.

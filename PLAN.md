@@ -11,9 +11,9 @@ behavioural reference during the port.
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** | Repo scaffold, Gradle build pipeline, Compose shell, theme seed, fixtures | ✅ done |
-| **M1** | Pure domain core: port `src/domain/` module by module with tests | 🚧 in progress |
-| **M2** | Persistence: SQLite schema compatibility, CRUD, settings JSON, fallback | ⬜ |
-| **M3** | Interchange: JSON backup, Zero import/export, ZipCrypto, dedupe | ⬜ |
+| **M1** | Pure domain core: port `src/domain/` module by module with tests | ✅ done |
+| **M2** | Persistence: SQLite schema compatibility, CRUD, settings JSON, fallback | ✅ done |
+| **M3** | Interchange: JSON backup, Zero import/export, ZipCrypto, dedupe | ✅ done |
 | **M4** | Compose design system and UI primitives, screenshot test setup | ⬜ |
 | **M5** | Dashboard, logging/AI/backfill sheets, single state holder, motion | ⬜ |
 | **M6** | History, statistics, settings screens (incl. DATA card) | ⬜ |
@@ -58,7 +58,7 @@ behavioural reference during the port.
 Exit criterion met: debug APK builds, unit tests pass, lint is clean, and the
 Compose shell compiles with an instrumented UI test ready for a device/emulator.
 
-## M1 — Pure domain core 🚧
+## M1 — Pure domain core ✅
 
 Port `src/domain/` module by module, carrying test vectors immediately. Do not
 start UI work beyond the M0 shell until `format`/`view` tests are green.
@@ -69,21 +69,21 @@ start UI work beyond the M0 shell until `format`/`view` tests are green.
       parsing; `time.h`/`test_time.c` vectors ported.
 - [x] `domain.units` — kg/lb, cm/in conversions and labels; `test_units.c`.
 - [x] `domain.model` — records, defaults, fast helpers; defaults covered.
-- [ ] `domain.validate` — `validate.c`, exact §4.6 error strings, trims/limits.
-- [ ] `domain.format` — `format.c`, all §7.6 edge cases.
-- [ ] `domain.energy` — Mifflin-St Jeor, activity multipliers, BMI, health
+- [x] `domain.validate` — `validate.c`, exact §4.6 error strings, trims/limits.
+- [x] `domain.format` — `format.c`, all §7.6 edge cases.
+- [x] `domain.energy` — Mifflin-St Jeor, activity multipliers, BMI, health
       fallback chain (14-day active calories, latest weight).
-- [ ] `domain.goal` — rate/date derivation, notices, target-reached ±0.05.
-- [ ] `domain.budget` — floors, max-deficit, clamp precedence, weekly lock
+- [x] `domain.goal` — rate/date derivation, notices, target-reached ±0.05.
+- [x] `domain.budget` — floors, max-deficit, clamp precedence, weekly lock
       inputs, weekly tracker sums.
-- [ ] `domain.trend` — Kalman local-linear trend, outlier gate + reacquire,
+- [x] `domain.trend` — Kalman local-linear trend, outlier gate + reacquire,
       damping, ETA, projection, goal line.
-- [ ] `domain.fasting` — 30-min occasion merge, day ownership, threshold,
+- [x] `domain.fasting` — 30-min occasion merge, day ownership, threshold,
       classic/meal-log timers, backfill.
-- [ ] `domain.view` — exact dashboard strings, progress, chart paths.
-- [ ] `domain.history` — ordering, edit/delete eligibility, derived fasts.
-- [ ] `domain.stats` — chart data, intake bars, fast stats, BMI.
-- [ ] `domain.ai_parse` — lenient JSON contract, request builders, totals.
+- [x] `domain.view` — exact dashboard strings, progress, chart paths.
+- [x] `domain.history` — ordering, edit/delete eligibility, derived fasts.
+- [x] `domain.stats` — chart data, intake bars, fast stats, BMI.
+- [x] `domain.ai_parse` — lenient JSON contract, request builders, totals.
 
 ### Porting rules
 
@@ -103,37 +103,38 @@ start UI work beyond the M0 shell until `format`/`view` tests are green.
 Exit criteria: all ported domain tests pass; `view`/`history`/`stats` produce
 byte-identical strings for fixed inputs.
 
-## M2 — Store and persistence ⬜
+## M2 — Store and persistence ✅
 
-- [ ] Port schema DDL exactly (`meals`, `weights`, `fasts`, `moods`, `settings`,
-      `schema_version`, `schema_version.version = 1`) via AndroidX SQLite.
-- [ ] Implement CRUD with the same ordering and failure semantics.
-- [ ] Open existing `files/homeostasis.db` directly; never rename or migrate
+- [x] Port schema DDL exactly (`meals`, `weights`, `fasts`, `moods`, `settings`,
+      `schema_version`, `schema_version.version = 1`) via a `SqlDriver` abstraction
+      (Android `SQLiteDatabase`; JVM tests use `sqlite-jdbc`).
+- [x] Implement CRUD with the same ordering and failure semantics.
+- [x] Open existing `files/homeostasis.db` directly; never rename or migrate
       the layout away from the C schema.
-- [ ] Implement settings JSON encode/decode matching the reference document
+- [x] Implement settings JSON encode/decode matching the reference document
       shape (snake_case enums, `YYYY-MM-DD` dates, nullable `week_budget`).
-- [ ] Persist and reload the Mon–Sun week-budget lock.
-- [ ] Keep a volatile in-memory fallback when open/migrate fails (SPEC §7.5).
-- [ ] Preserve explicit IDs on restore/replace and reset sequences as the C
+- [x] Persist and reload the Mon–Sun week-budget lock.
+- [x] Keep a volatile in-memory fallback when open/migrate fails (SPEC §7.5).
+- [x] Preserve explicit IDs on restore/replace and reset sequences as the C
       implementation did.
-- [ ] Migration test: copy a DB produced by the current C build, open it with
+- [x] Migration test: copy a DB produced by the current C build, open it with
       the Kotlin store, verify all rows and settings load unchanged.
 
 Exit criteria: store tests pass; upgrade test proves existing device data is
 readable and writable.
 
-## M3 — Interchange ⬜
+## M3 — Interchange ✅
 
-- [ ] Port backup JSON export/import/restore with §6.3 dedupe keys and summary
+- [x] Port backup JSON export/import/restore with §6.3 dedupe keys and summary
       counts; restore confirmation is two-tap.
-- [ ] Port Zero mapping: `biodata.json`, optional `firestore.json` overlay,
+- [x] Port Zero mapping: `biodata.json`, optional `firestore.json` overlay,
       notes/mood/goal hours/timezones, ISO-8601 parse/format, telemetry ignore.
-- [ ] Port Zip central-directory reader, ZipCrypto decryption, stored + deflate
+- [x] Port Zip central-directory reader, ZipCrypto decryption, stored + deflate
       entries, and unencrypted Zero export zip (do not rely on `java.util.zip`
       for ZipCrypto).
-- [ ] Keep `fixtures/zero/` tests: password-protected fixture yields
+- [x] Keep `fixtures/zero/` tests: password-protected fixture yields
       1054 fasts / 3 weights / 3 moods and self-merge skips duplicates.
-- [ ] Round-trip export → re-import preserves notes, mood, timestamps, settings.
+- [x] Round-trip export → re-import preserves notes, mood, timestamps, settings.
 
 Exit criteria: backup + Zero tests pass; encrypted fixture imports on device.
 

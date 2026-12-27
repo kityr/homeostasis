@@ -357,7 +357,7 @@ private fun readFirestore(root: JsonElement?): FirestoreInfo {
     return FirestoreInfo(fasts = fasts, userTz = userTz)
 }
 
-private class ParseFailure(val status: ZeroStatus, val message: String) : Exception(message)
+private class ParseFailure(val status: ZeroStatus, val errorMessage: String) : Exception(errorMessage)
 
 private fun parseBiodata(
     root: JsonElement?,
@@ -494,7 +494,7 @@ fun zeroImportJson(biodata: String?, firestore: String?): ZeroImportResult {
     val data = ZeroData()
     val failure = parseBiodata(bioElement, fsElement, data)
     if (failure != null) {
-        return ZeroImportResult(failure.status, error = failure.message)
+        return ZeroImportResult(failure.status, error = failure.errorMessage)
     }
     return ZeroImportResult(ZeroStatus.OK, data)
 }
