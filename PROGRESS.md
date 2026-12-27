@@ -7,8 +7,8 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete** |
-| Unit tests | **172 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M8 complete; R1 complete** |
+| Unit tests | **176 green** (`testDebugUnitTest`) |
 | Build | debug 15 MB / minified release 1.8 MB APKs successful |
 | Lint | `:app:lintDebug` green (pre-existing version warnings only) |
 | UI tests | **37 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
@@ -214,16 +214,39 @@ specified in `SPEC.md`.
 - **Release artifact:** `app-release-unsigned.apk` (Gradle) and the locally
   signed cutover APK; release minification validated on device.
 
+### R1 — Trustworthy baseline (post-cutover, complete)
+- Fixed weight deletion/trend bug: `MainState` no longer merges a Health
+  Connect latest weight that is older than the newest local weight or a
+  same-day/kg duplicate, so deleting old local weights cannot resurrect a
+  stale Health Connect sample into the trend. Failing-first regression tests
+  cover delete-via-history, older-health-weight ignored, and newer-health-
+  weight accepted.
+- Derived-view invalidation audit: strengthened `MainStateTest` to assert meal
+  and weight deletion and backup restore update dashboard views, history, and
+  stats (`.chart.trend`, intake, weight stats). Import/restore/edit/delete
+  paths all call `reloadData()` + `refresh()`.
+- Versioning: added `VERSIONING.md`; app version is `0.2.1` with derived
+  `versionCode` `20000201` (`20_000_000 + major*10_000 + minor*100 + patch`);
+  settings JSON now carries `version: 1` (`SETTINGS_VERSION`, legacy documents
+  without it still parse, future versions rejected); backup `v1` and DB
+  `SCHEMA_VERSION = 1` documented; Settings footer shows `BuildConfig.VERSION_NAME`.
+- CI: added `.github/workflows/ci.yml` (Java 17, Android SDK 36/build-tools
+  37, unit tests + lint + debug assemble on push/PR); instrumented/golden tests
+  stay device-local. Configured GitHub remote.
+- Tests: 176 JVM unit tests green; debug assemble/lint re-verified.
+
 ## Next up
 
-No pending milestones. Cutover tag records the M8 state; see `MIGRATION.md`
-for signing and device notes.
+R2 — quick UX and wording polish in `ROADMAP.md` (VLM naming, image-path
+removal, settings compartments, floating save, calorie rounding). Cutover tag
+records the M8 state; see `MIGRATION.md` for signing and device notes.
 
 ## Known caveats / deferred
 
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
-  on the Pixel 7; release keeps `dev.kityr.homeostasis` and versionCode
-  `20000001` for the upgrade path.
+  on the Pixel 7; release keeps `dev.kityr.homeostasis`, with versionCode
+  derived from series `20000000 + major*10000 + minor*100 + patch` (current
+  `20000201`) to stay above the C app's `20000000`.
 - Golden screenshots are bound to the Android font rasterizer/device class
   (generated on Pixel 7 API 37); use the 0.5% tolerance or regenerate via
   `ScreenshotCaptureTest` when the design changes.

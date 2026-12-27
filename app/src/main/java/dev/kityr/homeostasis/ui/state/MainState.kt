@@ -75,6 +75,17 @@ private fun sameWeightDayAndKg(a: WeightEntry, b: WeightEntry): Boolean =
     a.at.localDate == b.at.localDate &&
         Math.round(a.kg * 100.0) == Math.round(b.kg * 100.0)
 
+private fun mergeHealthWeight(
+    local: List<WeightEntry>,
+    health: WeightEntry?,
+): List<WeightEntry> {
+    if (health == null) return local
+    if (local.any { sameWeightDayAndKg(it, health) }) return local
+    val newestLocal = local.maxByOrNull { it.at.epochMs }
+    if (newestLocal != null && health.at.epochMs <= newestLocal.at.epochMs) return local
+    return local + health
+}
+
 sealed class AiEstimateOutcome {
     data class Success(val estimate: AiEstimate) : AiEstimateOutcome()
     data class Failure(val message: String) : AiEstimateOutcome()
@@ -221,13 +232,7 @@ class MainState(
         } else {
             null
         }
-        val viewWeights = if (healthWeight != null &&
-            current.weights.none { sameWeightDayAndKg(it, healthWeight) }
-        ) {
-            current.weights + healthWeight
-        } else {
-            current.weights
-        }
+        val viewWeights = mergeHealthWeight(current.weights, healthWeight)
         val fastView = viewFast(settings, current.meals, current.fasts, now)
         val caloriesView = viewCaloriesWithHealth(settings, current.meals, viewWeights, activeCalories, now)
         val weightView = viewWeight(settings, viewWeights, now)

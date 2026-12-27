@@ -1,5 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+val appVersionName = "0.2.1"
+val appVersionParts = appVersionName.split(".")
+require(appVersionParts.size == 3) { "versionName must be major.minor.patch" }
+val appVersionCode = 20_000_000 +
+    appVersionParts[0].toInt() * 10_000 +
+    appVersionParts[1].toInt() * 100 +
+    appVersionParts[2].toInt()
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,8 +24,8 @@ android {
         applicationId = "dev.kityr.homeostasis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20000001
-        versionName = "0.2.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -44,6 +52,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

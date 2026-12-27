@@ -5,6 +5,7 @@ import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.data.store.StoreStatus
 import dev.kityr.homeostasis.domain.ai.aiParseEstimate
 import dev.kityr.homeostasis.domain.energy.ActiveCalorieDay
+import dev.kityr.homeostasis.domain.format.EM_DASH
 import dev.kityr.homeostasis.domain.history.HistoryItem
 import dev.kityr.homeostasis.domain.history.HistoryItemKind
 import dev.kityr.homeostasis.domain.model.AiSettings
@@ -357,6 +358,10 @@ class MainStateTest {
         state.deleteHistoryItem(weightItem)
         assertTrue(store.weights().items.isEmpty())
         assertTrue(state.state.value.history.none { it.kind == HistoryItemKind.WEIGHT })
+        assertEquals("$EM_DASH", state.state.value.weightView!!.current)
+        assertEquals("", state.state.value.weightView!!.chart.trend)
+        assertFalse(state.state.value.stats!!.weight.hasWeight)
+        assertFalse(state.state.value.stats!!.weight.hasChart)
 
         state.openAddMeal()
         val addMeal = assertNotNull(state.state.value.sheet)
@@ -442,6 +447,9 @@ class MainStateTest {
         assertTrue(state.state.value.settingsForm!!.dataStatus.startsWith("backup restored: 1 meals"))
         assertEquals(1, store.meals().items.size)
         assertEquals("soup", store.meals().items[0].description)
+        assertEquals(79.0, state.state.value.weightView!!.currentKg, 1e-9)
+        assertTrue(state.state.value.stats!!.weight.hasWeight)
+        assertEquals("410", state.state.value.caloriesView!!.todayIntake)
 
         gateway.nextWrite = DataWriteResult.Cancelled
         state.dataExportZero()
@@ -666,6 +674,99 @@ class MainStateTest {
         offState.updateSheetField(MealField.KCAL, "300")
         assertTrue(offState.submitSheet())
         assertTrue(off.writtenMeals.isEmpty())
+    }
+
+    @Test
+    fun deletingOldWeightDoesNotResurrectHealthWeightInTrend() {
+        val store = memoryStore()
+        val base = Settings.default()
+        val healthSettings = base.copy(
+            profile = base.profile.copy(healthConnect = true),
+            health = base.health.copy(readWeight = true),
+        )
+        store.saveSettings(healthSettings)
+        val oldAt = Timestamp(now.epochMs - 30L * 86_400_000L, now.offsetMin)
+        val old = WeightEntry(at = oldAt, kg = 85.0)
+        val fresh = WeightEntry(at = now, kg = 79.0)
+        store.insertWeight(old)
+        store.insertWeight(fresh)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            weight = old
+        }
+        val state = setup(store, healthService = health)
+        val oldItem = assertNotNull(
+            state.state.value.history.firstOrNull {
+                it.kind == HistoryItemKind.WEIGHT && it.summary.startsWith("85.0")
+            },
+        )
+        state.deleteHistoryItem(oldItem)
+        val s = state.state.value
+        assertEquals(1, s.weights.size)
+        assertEquals("79.0", s.weightView!!.current)
+        assertEquals("one more weigh-in for a trend", s.weightView!!.detail)
+        assertEquals("", s.weightView!!.chart.trend)
+        assertFalse(s.weightView!!.hasRate)
+    }
+
+    @Test
+    fun healthWeightOlderThanNewestLocalIsIgnored() {
+        val store = memoryStore()
+        val base = Settings.default()
+        store.saveSettings(
+            base.copy(
+                profile = base.profile.copy(healthConnect = true),
+                health = base.health.copy(readWeight = true),
+            ),
+        )
+        store.insertWeight(WeightEntry(at = now, kg = 79.0))
+        val oldAt = Timestamp(now.epochMs - 35L * 86_400_000L, now.offsetMin)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            weight = WeightEntry(at = oldAt, kg = 84.5)
+        }
+        val state = setup(store, healthService = health)
+        val s = state.state.value
+        assertEquals("79.0", s.weightView!!.current)
+        assertEquals("one more weigh-in for a trend", s.weightView!!.detail)
+        assertEquals("", s.weightView!!.chart.trend)
+    }
+
+    @Test
+    fun healthWeightNewerThanLatestLocalIsStillUsed() {
+        val store = memoryStore()
+        val base = Settings.default()
+        store.saveSettings(
+            base.copy(
+                profile = base.profile.copy(healthConnect = true),
+                health = base.health.copy(readWeight = true),
+            ),
+        )
+        val oldAt = Timestamp(now.epochMs - 10L * 86_400_000L, now.offsetMin)
+        store.insertWeight(WeightEntry(at = oldAt, kg = 81.0))
+        val latestHealth = WeightEntry(at = now, kg = 79.5)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            weight = latestHealth
+        }
+        val state = setup(store, healthService = health)
+        val s = state.state.value
+        assertEquals(latestHealth, s.healthWeight)
+        assertTrue(s.weightView!!.detail.contains("kg/wk"))
+        assertTrue(s.weightView!!.chart.trend.startsWith("M"))
+    }
+
+    @Test
+    fun deletingMealRefreshesCaloriesAndHistory() {
+        val store = memoryStore()
+        val lunch = store.insertMeal(Meal.manual(now, 500).copy(description = "lunch"))
+        store.insertMeal(Meal.manual(now, 300).copy(description = "snack"))
+        val state = setup(store)
+        assertEquals("800", state.state.value.caloriesView!!.todayIntake)
+        val item = state.state.value.history.first {
+            it.kind == HistoryItemKind.MEAL && it.recordId == lunch.id
+        }
+        state.deleteHistoryItem(item)
+        assertEquals("300", state.state.value.caloriesView!!.todayIntake)
+        assertTrue(state.state.value.history.none { it.recordId == lunch.id })
+        assertEquals(1, store.meals().items.size)
     }
 
     @Test

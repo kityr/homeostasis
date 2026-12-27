@@ -264,6 +264,7 @@ class StoreTest {
             ),
         )
         val json = settingsToJson(s)
+        assertTrue(json.contains("\"version\":1"))
         assertTrue(json.contains("\"birth_date\":\"1995-04-10\""))
         assertTrue(json.contains("\"sex\":\"male\""))
         assertTrue(json.contains("\"activity\":\"moderate\""))
@@ -280,6 +281,9 @@ class StoreTest {
         val defaults = assertNotNull(settingsFromJson("{}"))
         assertEquals(FastMode.MEAL_LOG, defaults.mode)
         assertEquals(175.0, defaults.profile.heightCm, 1e-6)
+        assertNotNull(settingsFromJson("{\"profile\":{\"height_cm\":180.0}}"))
+        assertNull(settingsFromJson("{\"version\":2}"))
+        assertNull(settingsFromJson("{\"version\":\"1\"}"))
         assertNull(settingsFromJson("not json"))
         assertNull(settingsFromJson("[]"))
     }

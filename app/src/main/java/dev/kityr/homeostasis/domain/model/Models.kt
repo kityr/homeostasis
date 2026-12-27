@@ -14,6 +14,7 @@ const val AI_MODEL_MAX = 128
 
 const val BACKUP_FORMAT = "homeostasis-backup"
 const val BACKUP_VERSION = 1
+const val SETTINGS_VERSION = 1
 
 enum class MealSource { MANUAL, AI }
 

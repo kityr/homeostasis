@@ -11,6 +11,7 @@ import dev.kityr.homeostasis.domain.model.Goal
 import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.HealthSettings
 import dev.kityr.homeostasis.domain.model.Profile
+import dev.kityr.homeostasis.domain.model.SETTINGS_VERSION
 import dev.kityr.homeostasis.domain.model.Settings
 import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.model.WeekBudget
@@ -44,6 +45,7 @@ private fun modeString(mode: FastMode) = if (mode == FastMode.CLASSIC) "classic"
 private fun unitsString(units: Units) = if (units == Units.IMPERIAL) "imperial" else "metric"
 
 fun settingsJsonObject(settings: Settings): JsonObject = buildJsonObject {
+        put("version", SETTINGS_VERSION)
         put(
             "profile",
             buildJsonObject {
@@ -142,6 +144,15 @@ fun settingsFromJson(text: String?): Settings? {
         return null
     }
     if (root !is JsonObject) return null
+
+    val versionElement = root["version"]
+    if (versionElement != null) {
+        val version = (versionElement as? JsonPrimitive)
+            ?.takeIf { !it.isString }
+            ?.content
+            ?.toIntOrNull()
+        if (version == null || version < 1 || version > SETTINGS_VERSION) return null
+    }
 
     var s = Settings.default()
 

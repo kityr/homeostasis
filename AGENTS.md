@@ -14,7 +14,8 @@ architecture or workflow changes.
   `targetSdk = 36`, `minSdk = 26`, JVM 17.
 - PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
   abstraction over the legacy C `files/homeostasis.db` schema.
-- Current build: `versionName = "0.2.0"`, `versionCode = 20000001`.
+- Current build: `versionName = "0.2.1"`, `versionCode = 20000201` (derived
+  from the semver policy in `VERSIONING.md`).
 - Existing tests: JVM unit tests (`testDebugUnitTest`) and Compose
   instrumented/golden tests (`app/src/androidTest`).
 
@@ -27,6 +28,7 @@ architecture or workflow changes.
 | `PLAN.md` | Original M0–M8 migration plan (all complete) |
 | `PROGRESS.md` | Living status / detailed completion log |
 | `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5, open decisions |
+| `VERSIONING.md` | App, DB schema, settings JSON, and backup version policy |
 | `MIGRATION.md` | Cutover, signing, device migration notes |
 
 ## Catch-up routine
@@ -47,10 +49,15 @@ architecture or workflow changes.
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
 - Baseline verified before this roadmap: JVM tests, 37 instrumented tests
   including 9 golden screenshots, lint, debug, minified release.
-- No git remote is configured yet; no GitHub CI yet (R1).
-- Active roadmap: `ROADMAP.md`, starting at **R1 — trustworthy baseline**.
-  Known open bug: F11 weight deletion does not remove the entry from the trend.
-  Feedback items F1–F14 are tracked there with milestones and open decisions.
+- Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
+  Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
+  assemble on push/PR. Instrumented/golden tests remain device-local.
+- **R1 complete** — F11 weight-delete/trend bug fixed (stale Health Connect
+  weight no longer merged as a trend sample), derived-view invalidation audit
+  covered, versioning set up (`VERSIONING.md`, Settings footer), CI added.
+- Active roadmap: `ROADMAP.md`, starting at **R2 — quick UX and wording
+  polish**. Feedback items F1–F14 are tracked there with milestones and open
+  decisions.
 
 ## Build, test, lint (this machine)
 

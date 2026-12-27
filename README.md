@@ -44,6 +44,7 @@ See [`AGENTS.md`](AGENTS.md) for the per-session bootstrap and
 - `PLAN.md` — original development milestones with acceptance criteria
 - `PROGRESS.md` — living completion log
 - `ROADMAP.md` — post-cutover feedback themes and milestones
+- `VERSIONING.md` — app, schema, settings, and backup version policy
 - `AGENTS.md`, `AGENT.md` — session bootstrap and architecture/conventions
 - `scripts/gradle-in-box.sh` — Gradle wrapper run inside the build distrobox
 - `LICENSE` — GPL-3.0 app license

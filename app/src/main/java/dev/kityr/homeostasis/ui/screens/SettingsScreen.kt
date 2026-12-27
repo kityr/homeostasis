@@ -32,6 +32,7 @@ import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.ui.components.TuiButton
+import dev.kityr.homeostasis.BuildConfig
 import dev.kityr.homeostasis.ui.components.TuiCard
 import dev.kityr.homeostasis.ui.components.TuiChip
 import dev.kityr.homeostasis.ui.components.TuiErrorLine
@@ -115,6 +116,12 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
                         testTag = "settings-save",
                     )
                 }
+                Text(
+                    "version ${BuildConfig.VERSION_NAME}",
+                    style = DetailStyle,
+                    color = HomeostasisColors.muted,
+                    modifier = Modifier.testTag("settings-version"),
+                )
             }
         }
     }

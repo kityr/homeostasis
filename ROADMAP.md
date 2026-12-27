@@ -50,27 +50,29 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 
 ## Milestones
 
-### R1 — Trustworthy baseline (CI + bug audit)
+### R1 — Trustworthy baseline (CI + bug audit) ✅
 **Goal:** make regressions visible before touching behaviour.
 
-- [ ] **F11** Weight deletion vs trend: reproduce, add a failing domain/store
-      test, fix. Expected suspect area: derived views recomputed from stale
-      cached samples or missing invalidation after `deleteWeight`/`reloadData`.
-- [ ] **F11b** Audit all derived views (dashboard weight trend, calorie
-      budget/trend, history derived fasts, stats charts) for the same class of
-      bug: create a shared “derived data depends only on current records”
-      regression test per view; verify edit, delete, backup restore, and Zero
-      import all invalidate/recompute identically.
-- [ ] **F10** Define and implement versioning: app `versionName`/`versionCode`
-      policy (release starts at current `0.2.0` / `20000001` scheme),
-      settings JSON version, backup version (currently v1), DB schema version,
-      and an About/footer readout of app version. Keep upgrade compatibility
-      rules from `AGENT.md`.
-- [ ] **F6** Add GitHub remote, `.github/workflows/ci.yml`: JVM unit tests,
-      debug assemble, lint. Decide whether instrumented tests run on an
-      emulator in CI or stay local/device-only. Keep `homeostasis-box` paths
-      out of CI.
-- [ ] Update `AGENTS.md`/`PROGRESS.md` after landing.
+- [x] **F11** Weight deletion vs trend. Root cause: the Health Connect latest
+      weight was merged into view weights whenever it was not a same-day/kg
+      duplicate, so deleting a locally stored weight resurrected its Health
+      Connect copy as an extra trend sample. Fixed by only accepting a health
+      weight that is newer than the newest local weight. Added failing-first
+      regression tests in `MainStateTest`.
+- [x] **F11b** Audited derived views: delete/edit/import/restore all reload +
+      refresh; added assertions that weight/meal deletion and backup restore
+      refresh dashboard, history, and stats views (trend/chart, calories,
+      weight stats).
+- [x] **F10** Versioning: `VERSIONING.md` defines app semver + derived
+      `versionCode` (`20_000_000 + major*10_000 + minor*100 + patch`),
+      settings JSON `version` (`SETTINGS_VERSION = 1`, legacy docs still
+      accepted), backup `BACKUP_VERSION = 1`, DB `SCHEMA_VERSION = 1`, and a
+      Settings footer version readout. Current app version `0.2.1` /
+      `20000201`.
+- [x] **F6** GitHub remote + `.github/workflows/ci.yml` running JVM unit tests,
+      lint, and debug assemble on push/PR. Instrumented/golden tests stay
+      device-local (`connectedDebugAndroidTest`).
+- [x] Updated `AGENTS.md`/`PROGRESS.md`.
 
 **Exit:** CI green on a clean checkout; regression tests fail on the old
 weight-delete bug and pass on the fix.
