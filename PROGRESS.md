@@ -39,9 +39,9 @@ specified in `SPEC.md`.
   AGP 8.13.2, Kotlin 2.2.21, Compose BOM 2025.12.01, compile/target SDK 36,
   minSdk 26, build-tools 37.0.0, package `dev.kityr.homeostasis`.
 - Dependencies wired: Compose UI/Material3, Activity Compose, Lifecycle/Compose,
-  ViewModel, Health Connect client, AndroidX SQLite + framework,
-  kotlinx.serialization JSON, coroutines, OkHttp, JUnit/kotlin-test, Compose UI
-  test (androidTest).
+  ViewModel, Health Connect client, kotlinx.serialization JSON, coroutines,
+  OkHttp, JUnit/kotlin-test, Compose UI test (androidTest), sqlite-jdbc
+  (test-only).
 - Debug/release build types with R8/resource shrinking, backup exclusion rules,
   edge-to-edge theme entry point, vector launcher mark.
 - Compose `MainActivity` + `HomeostasisApp` shell: safe-area/IME padding,
@@ -49,19 +49,7 @@ specified in `SPEC.md`.
   `src/ui/theme.h`, square shapes, bundled JetBrains Mono.
 - `scripts/gradle-in-box.sh` runs Gradle inside the `homeostasis-box` distrobox
   with JDK 17 and Android SDK paths.
-- Instrumented Compose test `HomeostasisAppTest` (wordmark, nav, tab switching)
-  compiles; not yet run on device/emulator.
-
-### M1 — Pure domain core (started)
-- `domain.time`: `Timestamp`, `LocalDate`, `IsoWeek`, `Weekday`, civil date
-  math, ISO weeks, offset-aware local day/minutes, `LocalDate.parse`/`format`,
-  `Timestamp.parseLocalDateTime`, weekday/month names. Ported from `time.c` and
-  `test_time.c` / `test_time_parse_local_datetime`.
-- `domain.units`: metric/imperial weight and height conversions + unit labels.
-- `domain.model`: `Meal`, `WeightEntry`, `Fast`, `MoodEntry`, `Profile`,
-  `HealthSettings`, `Goal`, `FastSettings`, `AiSettings`, `WeekBudget`,
-  `Settings` with exact C defaults and fast helpers.
-- 15 JUnit tests across `TimeTest`, `UnitsTest`, `ModelDefaultsTest`.
+- Instrumented Compose tests now live in M4/M5 and run on the Pixel 7.
 
 ### M1 — Pure domain core (complete)
 - Ported all pure domain modules with their C test vectors: `format`, `validate`,
@@ -137,8 +125,13 @@ specified in `SPEC.md`.
 
 ## Known caveats / deferred
 
-- Screenshot/golden test tooling (Roborazzi/Paparazzi or instrumented goldens)
-  is planned for M4; only UI test compilation is wired in M0.
+- Screenshot capture harness exists in `ScreenshotCaptureTest` (device captures
+  at 390×844 and 420×900); automated pixel-golden diffing is not enforced yet.
+- Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
+  on the Pixel 7; release keeps `dev.kityr.homeostasis` and versionCode
+  `20000001` for the upgrade path.
+- M5 AI estimate sheet uses an injectable service with offline default; HTTP
+  and image picker land in M7.
 - Backup/Zero UI wiring (SAF file dialogs, password prompt, DATA card) belongs
   to M6/M7; M3 delivers the pure interchange layer and store methods.
 - Store unit tests use `sqlite-jdbc` as a test-only dependency; device/emulator
