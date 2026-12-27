@@ -1,5 +1,9 @@
 package dev.kityr.homeostasis.data.store
 
+import dev.kityr.homeostasis.data.backup.BackupDedupe
+import dev.kityr.homeostasis.data.backup.BackupStatus
+import dev.kityr.homeostasis.data.backup.backupFromJson
+import dev.kityr.homeostasis.data.backup.backupToJson
 import dev.kityr.homeostasis.data.settings.settingsFromJson
 import dev.kityr.homeostasis.data.settings.settingsToJson
 import dev.kityr.homeostasis.domain.model.ActivityLevel
@@ -38,6 +42,19 @@ enum class StoreStatus {
 data class InsertResult(val status: StoreStatus, val id: Long = 0)
 
 data class ListResult<T>(val status: StoreStatus, val items: List<T> = emptyList())
+
+data class BackupSummary(
+    var mealsAdded: Int = 0,
+    var weightsAdded: Int = 0,
+    var fastsAdded: Int = 0,
+    var moodsAdded: Int = 0,
+    var duplicatesSkipped: Int = 0,
+)
+
+data class BackupImportResult(
+    val status: StoreStatus,
+    val summary: BackupSummary = BackupSummary(),
+)
 
 data class SettingsResult(
     val status: StoreStatus,
@@ -492,6 +509,206 @@ class Store private constructor(
         } catch (e: Exception) {
             SettingsResult(setSqliteError("load settings", e), found = false)
         }
+    }
+
+    // ---- JSON backup ----
+
+    private fun mapBackupStatus(status: BackupStatus): StoreStatus = when (status) {
+        BackupStatus.OK -> StoreStatus.OK
+        BackupStatus.ERR_FORMAT, BackupStatus.ERR_VERSION -> StoreStatus.ERR_INVALID
+        BackupStatus.ERR_JSON -> StoreStatus.ERR_JSON
+    }
+
+    fun exportBackup(): Pair<StoreStatus, String?> {
+        val loadedSettings = loadSettings()
+        if (loadedSettings.status != StoreStatus.OK) return loadedSettings.status to null
+        val mealsResult = meals()
+        if (mealsResult.status != StoreStatus.OK) return mealsResult.status to null
+        val weightsResult = weights()
+        if (weightsResult.status != StoreStatus.OK) return weightsResult.status to null
+        val fastsResult = fasts()
+        if (fastsResult.status != StoreStatus.OK) return fastsResult.status to null
+        val moodsResult = moods()
+        if (moodsResult.status != StoreStatus.OK) return moodsResult.status to null
+        val data = dev.kityr.homeostasis.data.backup.BackupData(
+            hasSettings = loadedSettings.found,
+            settings = loadedSettings.settings,
+            meals = mealsResult.items,
+            weights = weightsResult.items,
+            fasts = fastsResult.items,
+            moods = moodsResult.items,
+        )
+        return try {
+            StoreStatus.OK to backupToJson(data)
+        } catch (e: Exception) {
+            setSqliteError("export backup", e)
+            StoreStatus.ERR_NO_MEMORY to null
+        }
+    }
+
+    fun importBackup(json: String?): BackupImportResult {
+        if (json == null) return BackupImportResult(StoreStatus.ERR_INVALID)
+        val parsed = backupFromJson(json)
+        if (parsed.status != BackupStatus.OK) {
+            return BackupImportResult(mapBackupStatus(parsed.status))
+        }
+        val backup = parsed.data
+        val summary = BackupSummary()
+        var status = StoreStatus.OK
+
+        val meals = ArrayList<Meal>()
+        val weights = ArrayList<WeightEntry>()
+        val fasts = ArrayList<Fast>()
+        val moods = ArrayList<MoodEntry>()
+
+        try {
+            driver.exec("BEGIN")
+            val existingMeals = meals()
+            val existingWeights = weights()
+            val existingFasts = fasts()
+            val existingMoods = moods()
+            if (existingMeals.status != StoreStatus.OK || existingWeights.status != StoreStatus.OK ||
+                existingFasts.status != StoreStatus.OK || existingMoods.status != StoreStatus.OK
+            ) {
+                status = StoreStatus.ERR_SQLITE
+            } else {
+                meals.addAll(existingMeals.items)
+                weights.addAll(existingWeights.items)
+                fasts.addAll(existingFasts.items)
+                moods.addAll(existingMoods.items)
+
+                for (incoming in backup.meals) {
+                    if (status != StoreStatus.OK) break
+                    if (meals.any { BackupDedupe.mealDup(it, incoming) }) {
+                        summary.duplicatesSkipped++
+                        continue
+                    }
+                    val preserve = incoming.id > 0 && !idExists("meals", incoming.id)
+                    val created = insertMealInternal(incoming, preserve)
+                    status = created.status
+                    if (status == StoreStatus.OK) {
+                        meals.add(incoming.copy(id = created.id))
+                        summary.mealsAdded++
+                    }
+                }
+                for (incoming in backup.weights) {
+                    if (status != StoreStatus.OK) break
+                    if (weights.any { BackupDedupe.weightDup(it, incoming) }) {
+                        summary.duplicatesSkipped++
+                        continue
+                    }
+                    val preserve = incoming.id > 0 && !idExists("weights", incoming.id)
+                    val created = insertWeightInternal(incoming, preserve)
+                    status = created.status
+                    if (status == StoreStatus.OK) {
+                        weights.add(incoming.copy(id = created.id))
+                        summary.weightsAdded++
+                    }
+                }
+                for (incoming in backup.fasts) {
+                    if (status != StoreStatus.OK) break
+                    if (fasts.any { BackupDedupe.fastDup(it, incoming) }) {
+                        summary.duplicatesSkipped++
+                        continue
+                    }
+                    val preserve = incoming.id > 0 && !idExists("fasts", incoming.id)
+                    val created = insertFastInternal(incoming, preserve)
+                    status = created.status
+                    if (status == StoreStatus.OK) {
+                        fasts.add(incoming.copy(id = created.id))
+                        summary.fastsAdded++
+                    }
+                }
+                for (incoming in backup.moods) {
+                    if (status != StoreStatus.OK) break
+                    if (moods.any { BackupDedupe.moodDup(it, incoming) }) {
+                        summary.duplicatesSkipped++
+                        continue
+                    }
+                    val preserve = incoming.id > 0 && !idExists("moods", incoming.id)
+                    val created = insertMoodInternal(incoming, preserve)
+                    status = created.status
+                    if (status == StoreStatus.OK) {
+                        moods.add(incoming.copy(id = created.id))
+                        summary.moodsAdded++
+                    }
+                }
+                if (status == StoreStatus.OK && backup.hasSettings && backup.settings != null) {
+                    status = saveSettings(backup.settings)
+                }
+            }
+            if (status == StoreStatus.OK) {
+                driver.exec("COMMIT")
+            } else {
+                try {
+                    driver.exec("ROLLBACK")
+                } catch (_: Exception) {
+                }
+            }
+        } catch (e: Exception) {
+            status = setSqliteError("import backup", e)
+            try {
+                driver.exec("ROLLBACK")
+            } catch (_: Exception) {
+            }
+        }
+        return BackupImportResult(status, if (status == StoreStatus.OK) summary else BackupSummary())
+    }
+
+    fun restoreBackup(json: String?): BackupImportResult {
+        if (json == null) return BackupImportResult(StoreStatus.ERR_INVALID)
+        val parsed = backupFromJson(json)
+        if (parsed.status != BackupStatus.OK) {
+            return BackupImportResult(mapBackupStatus(parsed.status))
+        }
+        val backup = parsed.data
+        val summary = BackupSummary()
+        var status = StoreStatus.OK
+        try {
+            driver.exec("BEGIN")
+            driver.exec(
+                "DELETE FROM meals; DELETE FROM weights; DELETE FROM fasts; " +
+                    "DELETE FROM moods; DELETE FROM settings;",
+            )
+            if (backup.hasSettings && backup.settings != null) {
+                status = saveSettings(backup.settings)
+            }
+            for (meal in backup.meals) {
+                if (status != StoreStatus.OK) break
+                status = insertMealInternal(meal, preserveId = true).status
+                if (status == StoreStatus.OK) summary.mealsAdded++
+            }
+            for (weight in backup.weights) {
+                if (status != StoreStatus.OK) break
+                status = insertWeightInternal(weight, preserveId = true).status
+                if (status == StoreStatus.OK) summary.weightsAdded++
+            }
+            for (fast in backup.fasts) {
+                if (status != StoreStatus.OK) break
+                status = insertFastInternal(fast, preserveId = true).status
+                if (status == StoreStatus.OK) summary.fastsAdded++
+            }
+            for (mood in backup.moods) {
+                if (status != StoreStatus.OK) break
+                status = insertMoodInternal(mood, preserveId = true).status
+                if (status == StoreStatus.OK) summary.moodsAdded++
+            }
+            if (status == StoreStatus.OK) {
+                driver.exec("COMMIT")
+            } else {
+                try {
+                    driver.exec("ROLLBACK")
+                } catch (_: Exception) {
+                }
+            }
+        } catch (e: Exception) {
+            status = setSqliteError("restore backup", e)
+            try {
+                driver.exec("ROLLBACK")
+            } catch (_: Exception) {
+            }
+        }
+        return BackupImportResult(status, if (status == StoreStatus.OK) summary else BackupSummary())
     }
 
     fun saveSettingsForBackup(settings: Settings): StoreStatus = saveSettings(settings)

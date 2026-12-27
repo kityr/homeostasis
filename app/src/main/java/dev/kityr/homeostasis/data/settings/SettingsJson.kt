@@ -43,8 +43,7 @@ private fun modeString(mode: FastMode) = if (mode == FastMode.CLASSIC) "classic"
 
 private fun unitsString(units: Units) = if (units == Units.IMPERIAL) "imperial" else "metric"
 
-fun settingsToJson(settings: Settings): String {
-    val root = buildJsonObject {
+fun settingsJsonObject(settings: Settings): JsonObject = buildJsonObject {
         put(
             "profile",
             buildJsonObject {
@@ -101,9 +100,10 @@ fun settingsToJson(settings: Settings): String {
         } else {
             put("week_budget", JsonNull)
         }
-    }
-    return json.encodeToString(JsonObject.serializer(), root)
 }
+
+fun settingsToJson(settings: Settings): String =
+    json.encodeToString(JsonObject.serializer(), settingsJsonObject(settings))
 
 private fun getString(obj: JsonObject, key: String): String? {
     val value = obj[key]
