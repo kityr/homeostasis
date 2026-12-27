@@ -65,10 +65,12 @@ app/
     java/dev/kityr/homeostasis/
       MainActivity.kt
       ui/                 Compose shell, screens, components, theme
+        screens/          HistoryScreen, StatsScreen, SettingsScreen
         theme/            palette (Color.kt), dimens, typography, theme
         components/       TuiCard, SegmentedMeter, TuiButton/Chip/Field, chart
-        form/             SheetForm (log/edit/backfill/AI form state)
-        state/            MainState (StateFlow state holder, refresh/lock/AI seam)
+        form/             SheetForm (log/edit/backfill/AI form state), SettingsForm
+        state/            MainState (StateFlow state holder, refresh/lock/AI seam),
+                          Services.kt (data/health/AI-test platform seams)
         HomeostasisApp.kt root scaffold, dashboard, bottom nav
         SheetOverlay.kt   backdrop + compact bottom-sheet renderer
         MainViewModel.kt  Android ViewModel wiring store + 1 s ticker

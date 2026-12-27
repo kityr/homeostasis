@@ -4,15 +4,23 @@ import dev.kityr.homeostasis.data.store.JdbcSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.data.store.StoreStatus
 import dev.kityr.homeostasis.domain.ai.aiParseEstimate
+import dev.kityr.homeostasis.domain.history.HistoryItem
+import dev.kityr.homeostasis.domain.history.HistoryItemKind
+import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
+import dev.kityr.homeostasis.domain.model.FastMode
 import dev.kityr.homeostasis.domain.model.FastOrigin
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
+import dev.kityr.homeostasis.domain.model.Settings
+import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.time.LocalDate
 import dev.kityr.homeostasis.domain.time.Timestamp
+import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.ui.form.EditMealField
 import dev.kityr.homeostasis.ui.form.MealField
+import dev.kityr.homeostasis.ui.form.SettingsField
 import dev.kityr.homeostasis.ui.form.SheetKind
 import dev.kityr.homeostasis.ui.form.sheetFormOpenEditFast
 import kotlin.test.Test
@@ -29,10 +37,60 @@ class MainStateTest {
     private fun setup(
         store: Store = memoryStore(),
         aiService: AiEstimateService = OfflineAiEstimateService,
+        aiTestService: AiTestService = OfflineAiTestService,
+        healthService: HealthPlatformService = UnavailableHealthPlatformService,
+        gateway: DataFileGateway = UnavailableDataFileGateway,
     ): MainState {
-        val state = MainState(store, { now }, aiService)
+        val state = MainState(store, { now }, aiService, aiTestService, healthService, gateway)
         state.load()
         return state
+    }
+
+    private class FakeGateway : DataFileGateway {
+        var nextRead: DataReadResult = DataReadResult.Cancelled
+        var nextWrite: DataWriteResult = DataWriteResult.Cancelled
+        var readCount = 0
+        var readKind: DataFileKind? = null
+        var writeKind: DataFileKind? = null
+        var suggestedName = ""
+        var written: ByteArray? = null
+
+        override fun read(kind: DataFileKind, onResult: (DataReadResult) -> Unit) {
+            readCount++
+            readKind = kind
+            onResult(nextRead)
+        }
+
+        override fun write(
+            kind: DataFileKind,
+            suggestedName: String,
+            bytes: ByteArray,
+            onResult: (DataWriteResult) -> Unit,
+        ) {
+            writeKind = kind
+            this.suggestedName = suggestedName
+            written = bytes
+            onResult(nextWrite)
+        }
+    }
+
+    private class FakeHealthService(
+        var status: HealthPermissionStatus = HealthPermissionStatus.NOT_REQUESTED,
+        var requestResult: HealthPermissionStatus? = null,
+    ) : HealthPlatformService {
+        override fun permissionStatus(): HealthPermissionStatus = status
+        override fun requestPermission(): HealthPermissionStatus {
+            val result = requestResult ?: status
+            status = result
+            return result
+        }
+    }
+
+    private fun fixtureZeroZip(): ByteArray {
+        val resource = "/fixtures/zero/zero-fasting-data_045d8dc7-0c6f-4d8d-a4f7-559b03ff57e1.zip"
+        val stream = javaClass.getResourceAsStream(resource)
+        assertNotNull(stream, "fixture missing: $resource")
+        return stream.use { it.readBytes() }
     }
 
     @Test
@@ -187,6 +245,287 @@ class MainStateTest {
         assertEquals(ScreenKind.STATS, state.state.value.screen)
         state.openScreen(ScreenKind.SETTINGS)
         assertEquals(ScreenKind.SETTINGS, state.state.value.screen)
+    }
+
+    @Test
+    fun settingsOpenValidationSaveAndCancel() {
+        val store = memoryStore()
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+        val opened = assertNotNull(state.state.value.settingsForm)
+        assertEquals("platform unavailable on this device", opened.healthStatus)
+        assertEquals("1990-01-01", opened.fieldText(SettingsField.BIRTH_DATE))
+
+        state.settingsUpdateField(SettingsField.BIRTH_DATE, "not-a-date")
+        assertFalse(state.submitSettings())
+        assertEquals(ScreenKind.SETTINGS, state.state.value.screen)
+        assertEquals("birth date must be YYYY-MM-DD", state.state.value.settingsForm!!.error)
+
+        state.settingsUpdateField(SettingsField.BIRTH_DATE, "1992-05-06")
+        state.settingsSetSex(Sex.FEMALE)
+        state.settingsSetUnits(Units.IMPERIAL)
+        state.settingsSetMode(FastMode.CLASSIC)
+        state.settingsSetFastPreset(18)
+        assertTrue(state.submitSettings())
+        val s = state.state.value
+        assertEquals(ScreenKind.DASHBOARD, s.screen)
+        assertEquals(Sex.FEMALE, s.settings.profile.sex)
+        assertEquals(Units.IMPERIAL, s.settings.units)
+        assertEquals(FastMode.CLASSIC, s.settings.mode)
+        assertEquals(18 * 60, s.settings.fast.targetMin)
+        assertEquals(LocalDate.of(1992, 5, 6), s.settings.profile.birthDate)
+        val loaded = store.loadSettings()
+        assertEquals(StoreStatus.OK, loaded.status)
+        assertEquals(Sex.FEMALE, loaded.settings!!.profile.sex)
+        assertEquals(Units.IMPERIAL, loaded.settings!!.units)
+
+        state.openScreen(ScreenKind.SETTINGS)
+        state.settingsSetSex(Sex.MALE)
+        state.cancelSettings()
+        assertEquals(ScreenKind.DASHBOARD, state.state.value.screen)
+        assertEquals(Sex.FEMALE, state.state.value.settings.profile.sex)
+    }
+
+    @Test
+    fun historyTabsEditDeleteAndAdd() {
+        val store = memoryStore()
+        val yesterday = Timestamp(now.epochMs - 86_400_000L, 0)
+        val mealId = store.insertMeal(Meal.manual(yesterday, 500).copy(description = "pasta")).id
+        val weightId = store.insertWeight(WeightEntry(at = now, kg = 80.0)).id
+        val fastId = store.insertFast(
+            Fast(
+                start = Timestamp(yesterday.epochMs, 0),
+                end = now,
+                targetMin = 16 * 60,
+                origin = FastOrigin.MANUAL,
+            ),
+        ).id
+        val state = setup(store)
+        state.openScreen(ScreenKind.HISTORY)
+        assertEquals(HistoryTab.MEALS, state.state.value.historyTab)
+        assertEquals(1, historyVisible(state.state.value.history, HistoryTab.MEALS).size)
+        assertEquals(1, historyVisible(state.state.value.history, HistoryTab.WEIGHTS).size)
+        assertTrue(historyVisible(state.state.value.history, HistoryTab.FASTS).isNotEmpty())
+
+        val mealItem = state.state.value.history.first {
+            it.kind == HistoryItemKind.MEAL && it.recordId == mealId
+        }
+        state.editHistoryItem(mealItem)
+        assertEquals(SheetKind.EDIT_MEAL, state.state.value.sheet?.kind)
+        state.updateSheetField(EditMealField.KCAL, "620")
+        assertTrue(state.submitSheet())
+        assertEquals(620, store.meals().items[0].kcal)
+
+        val weightItem = state.state.value.history.first {
+            it.kind == HistoryItemKind.WEIGHT && it.recordId == weightId
+        }
+        state.deleteHistoryItem(weightItem)
+        assertTrue(store.weights().items.isEmpty())
+        assertTrue(state.state.value.history.none { it.kind == HistoryItemKind.WEIGHT })
+
+        state.openAddMeal()
+        val addMeal = assertNotNull(state.state.value.sheet)
+        assertEquals("ADD MEAL", addMeal.title)
+        state.updateSheetField(EditMealField.DATE, "2026-01-02")
+        state.updateSheetField(EditMealField.TIME, "09:15")
+        state.updateSheetField(EditMealField.KCAL, "300")
+        assertTrue(state.submitSheet(), state.state.value.sheet?.error ?: "no sheet error")
+        assertEquals(2, store.meals().items.size)
+
+        state.openAddFast()
+        val addFast = assertNotNull(state.state.value.sheet)
+        assertEquals("ADD FAST", addFast.title)
+        assertTrue(state.submitSheet())
+        assertEquals(2, store.fasts().items.size)
+        assertEquals(fastId > 0, true)
+    }
+
+    @Test
+    fun historyVisibleCapsAtHundred() {
+        val items = (0 until 105).map { i ->
+            HistoryItem(
+                kind = HistoryItemKind.MEAL,
+                recordId = (i + 1).toLong(),
+                at = Timestamp(now.epochMs - i * 60_000L, 0),
+                whenText = "2026-03-02",
+                summary = "100 kcal",
+            )
+        } + (0 until 5).map { i ->
+            HistoryItem(
+                kind = HistoryItemKind.WEIGHT,
+                recordId = 500L + i,
+                at = Timestamp(now.epochMs - i * 60_000L, 0),
+                whenText = "2026-03-02",
+                summary = "80.0 kg",
+            )
+        }
+        assertEquals(HISTORY_MAX_VISIBLE, historyVisible(items, HistoryTab.MEALS).size)
+        assertTrue(historyHasMore(items, HistoryTab.MEALS))
+        assertEquals(5, historyVisible(items, HistoryTab.WEIGHTS).size)
+        assertFalse(historyHasMore(items, HistoryTab.WEIGHTS))
+    }
+
+    @Test
+    fun dataBackupActionsAndTwoTapRestore() {
+        val source = memoryStore()
+        source.saveSettings(Settings.default().copy(units = Units.IMPERIAL))
+        source.insertMeal(Meal.manual(now, 410).copy(description = "soup"))
+        source.insertWeight(WeightEntry(at = now, kg = 79.0))
+        val backupJson = assertNotNull(source.exportBackup().second)
+        source.close()
+
+        val gateway = FakeGateway()
+        val store = memoryStore()
+        store.insertMeal(Meal.manual(now, 900).copy(description = "existing"))
+        val state = setup(store, gateway = gateway)
+        state.openScreen(ScreenKind.SETTINGS)
+
+        gateway.nextWrite = DataWriteResult.Saved
+        state.dataExportBackup()
+        assertEquals(DataFileKind.JSON_BACKUP, gateway.writeKind)
+        assertEquals("homeostasis-backup.json", gateway.suggestedName)
+        assertNotNull(gateway.written)
+        assertEquals("backup saved", state.state.value.settingsForm!!.dataStatus)
+
+        gateway.nextRead = DataReadResult.Data("backup.json", backupJson.toByteArray())
+        state.dataImportBackup()
+        assertEquals(DataFileKind.JSON_BACKUP, gateway.readKind)
+        assertTrue(state.state.value.settingsForm!!.dataStatus.startsWith("backup imported: 1 meals"))
+        assertEquals(2, store.meals().items.size)
+        assertEquals(1, store.weights().items.size)
+        assertEquals(Units.IMPERIAL, state.state.value.settings.units)
+
+        val readsBefore = gateway.readCount
+        state.dataRestoreBackup()
+        assertEquals(readsBefore, gateway.readCount)
+        assertEquals(
+            "tap restore backup again to replace all data",
+            state.state.value.settingsForm!!.dataStatus,
+        )
+        state.dataRestoreBackup()
+        assertEquals(readsBefore + 1, gateway.readCount)
+        assertTrue(state.state.value.settingsForm!!.dataStatus.startsWith("backup restored: 1 meals"))
+        assertEquals(1, store.meals().items.size)
+        assertEquals("soup", store.meals().items[0].description)
+
+        gateway.nextWrite = DataWriteResult.Cancelled
+        state.dataExportZero()
+        assertEquals("cancelled", state.state.value.settingsForm!!.dataStatus)
+
+        gateway.nextRead = DataReadResult.Error("could not read selected file")
+        state.dataImportBackup()
+        assertEquals(
+            "could not read selected file",
+            state.state.value.settingsForm!!.dataStatus,
+        )
+
+        gateway.nextRead = DataReadResult.Data("bad.json", "nope".toByteArray())
+        state.dataRestoreBackup()
+        state.dataRestoreBackup()
+        assertEquals(
+            "backup restore failed (invalid backup)",
+            state.state.value.settingsForm!!.dataStatus,
+        )
+    }
+
+    @Test
+    fun dataZeroImportPasswordRetryAndExport() {
+        val bytes = fixtureZeroZip()
+        val gateway = FakeGateway()
+        val store = memoryStore()
+        val state = setup(store, gateway = gateway)
+        state.openScreen(ScreenKind.SETTINGS)
+
+        gateway.nextRead = DataReadResult.Data("zero.zip", bytes)
+        state.dataImportZero()
+        assertEquals(1, gateway.readCount)
+        assertEquals(
+            "zero export is password protected - enter the password and tap import zero again",
+            state.state.value.settingsForm!!.dataStatus,
+        )
+        assertEquals(0, store.fasts().items.size)
+
+        state.settingsUpdateField(SettingsField.ZERO_PASSWORD, "wrong")
+        state.dataImportZero()
+        assertEquals(1, gateway.readCount)
+        assertEquals("incorrect zero password", state.state.value.settingsForm!!.dataStatus)
+
+        state.settingsUpdateField(
+            SettingsField.ZERO_PASSWORD,
+            "2adec0fb-bdb4-464f-a035-4890f358bf9c",
+        )
+        state.dataImportZero()
+        assertEquals(1, gateway.readCount)
+        val status = state.state.value.settingsForm!!.dataStatus
+        assertEquals(
+            "zero import: 1052 fasts, 3 weights, 3 moods added (2 duplicates skipped)",
+            status,
+        )
+        assertEquals(1052, store.fasts().items.size)
+        assertEquals(3, store.weights().items.size)
+        assertEquals(3, store.moods().items.size)
+        assertEquals("", state.state.value.settingsForm!!.fieldText(SettingsField.ZERO_PASSWORD))
+
+        gateway.nextWrite = DataWriteResult.Saved
+        state.dataExportZero()
+        assertEquals(DataFileKind.ZERO_ZIP, gateway.writeKind)
+        assertEquals("zero-fasting-data.zip", gateway.suggestedName)
+        assertEquals("zero export saved", state.state.value.settingsForm!!.dataStatus)
+        val exported = assertNotNull(gateway.written)
+        assertTrue(exported.isNotEmpty())
+    }
+
+    @Test
+    fun aiConnectionAndHealthStates() {
+        val store = memoryStore()
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+        state.testAiConnection()
+        assertEquals(
+            "offline: HTTP transport is not configured for this Android build",
+            state.state.value.settingsForm!!.status,
+        )
+        state.settingsUpdateField(SettingsField.AI_BASE_URL, "")
+        state.testAiConnection()
+        assertEquals(
+            "config: base URL and model are required",
+            state.state.value.settingsForm!!.status,
+        )
+
+        val httpState = setup(
+            memoryStore(),
+            aiTestService = AiTestService { _: AiSettings -> "HTTP 500: nope" },
+        )
+        httpState.openScreen(ScreenKind.SETTINGS)
+        httpState.testAiConnection()
+        assertEquals("HTTP 500: nope", httpState.state.value.settingsForm!!.status)
+
+        val health = FakeHealthService(
+            status = HealthPermissionStatus.NOT_REQUESTED,
+            requestResult = HealthPermissionStatus.PENDING,
+        )
+        val healthState = setup(memoryStore(), healthService = health)
+        healthState.openScreen(ScreenKind.SETTINGS)
+        assertEquals(
+            "request permission to read health data",
+            healthState.state.value.settingsForm!!.healthStatus,
+        )
+        assertFalse(healthState.requestHealthPermission())
+        assertEquals(
+            "permission dialog opened",
+            healthState.state.value.settingsForm!!.healthStatus,
+        )
+        health.status = HealthPermissionStatus.GRANTED
+        healthState.tick()
+        assertEquals(
+            "permission granted",
+            healthState.state.value.settingsForm!!.healthStatus,
+        )
+        healthState.openScreen(ScreenKind.SETTINGS)
+        assertEquals(
+            "permission granted",
+            healthState.state.value.settingsForm!!.healthStatus,
+        )
     }
 
     @Test

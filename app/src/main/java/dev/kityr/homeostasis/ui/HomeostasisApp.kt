@@ -47,7 +47,9 @@ import dev.kityr.homeostasis.ui.components.PathChart
 import dev.kityr.homeostasis.ui.components.SegmentedMeter
 import dev.kityr.homeostasis.ui.components.TuiButton
 import dev.kityr.homeostasis.ui.components.TuiCard
-import dev.kityr.homeostasis.ui.components.TuiPlaceholder
+import dev.kityr.homeostasis.ui.screens.HistoryScreen
+import dev.kityr.homeostasis.ui.screens.SettingsScreen
+import dev.kityr.homeostasis.ui.screens.StatsScreen
 import dev.kityr.homeostasis.ui.state.MainState
 import dev.kityr.homeostasis.ui.state.ScreenKind
 import dev.kityr.homeostasis.ui.state.UiState
@@ -88,9 +90,9 @@ fun HomeostasisApp(mainState: MainState) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (state.screen) {
                     ScreenKind.DASHBOARD -> DashboardScreen(state, mainState)
-                    ScreenKind.HISTORY -> TuiPlaceholder("HISTORY", "meals, weights and fasts")
-                    ScreenKind.STATS -> TuiPlaceholder("STATS", "weight, intake and fasts")
-                    ScreenKind.SETTINGS -> TuiPlaceholder("SETTINGS", "profile, goal and data")
+                    ScreenKind.HISTORY -> HistoryScreen(state, mainState)
+                    ScreenKind.STATS -> StatsScreen(state)
+                    ScreenKind.SETTINGS -> SettingsScreen(state, mainState)
                 }
             }
             if (state.sheet == null && !imeVisible) {

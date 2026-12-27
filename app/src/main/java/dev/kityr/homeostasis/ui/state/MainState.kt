@@ -1,19 +1,27 @@
 package dev.kityr.homeostasis.ui.state
 
+import dev.kityr.homeostasis.data.store.BackupSummary
 import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.data.store.StoreStatus
+import dev.kityr.homeostasis.data.zero.ZeroStatus
+import dev.kityr.homeostasis.data.zero.zeroImportZip
 import dev.kityr.homeostasis.domain.ai.AiEstimate
 import dev.kityr.homeostasis.domain.ai.aiEstimateDescription
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotalKcal
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotals
 import dev.kityr.homeostasis.domain.fasting.startFast
 import dev.kityr.homeostasis.domain.history.HistoryItem
+import dev.kityr.homeostasis.domain.history.HistoryItemKind
 import dev.kityr.homeostasis.domain.history.historyBuild
+import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
+import dev.kityr.homeostasis.domain.model.FastMode
+import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
 import dev.kityr.homeostasis.domain.model.Settings
+import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.stats.StatsView
 import dev.kityr.homeostasis.domain.stats.statsCompute
@@ -30,6 +38,8 @@ import dev.kityr.homeostasis.ui.form.AiEstimateField
 import dev.kityr.homeostasis.ui.form.MealField
 import dev.kityr.homeostasis.ui.form.SHEET_FIELD_TEXT_MAX
 import dev.kityr.homeostasis.ui.form.SHEET_MAX_FIELDS
+import dev.kityr.homeostasis.ui.form.SettingsField
+import dev.kityr.homeostasis.ui.form.SettingsForm
 import dev.kityr.homeostasis.ui.form.SheetForm
 import dev.kityr.homeostasis.ui.form.SheetKind
 import dev.kityr.homeostasis.ui.form.sheetFormOpen
@@ -42,6 +52,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 enum class ScreenKind { DASHBOARD, HISTORY, STATS, SETTINGS }
+
+enum class HistoryTab { MEALS, WEIGHTS, FASTS }
+
+const val HISTORY_MAX_VISIBLE = 100
+
+fun historyMatchesTab(item: HistoryItem, tab: HistoryTab): Boolean = when (tab) {
+    HistoryTab.MEALS -> item.kind == HistoryItemKind.MEAL
+    HistoryTab.WEIGHTS -> item.kind == HistoryItemKind.WEIGHT
+    HistoryTab.FASTS -> item.kind == HistoryItemKind.FAST_STORED ||
+        item.kind == HistoryItemKind.FAST_DERIVED
+}
+
+fun historyVisible(items: List<HistoryItem>, tab: HistoryTab): List<HistoryItem> =
+    items.asSequence().filter { historyMatchesTab(it, tab) }.take(HISTORY_MAX_VISIBLE).toList()
+
+fun historyHasMore(items: List<HistoryItem>, tab: HistoryTab): Boolean =
+    items.count { historyMatchesTab(it, tab) } > HISTORY_MAX_VISIBLE
 
 sealed class AiEstimateOutcome {
     data class Success(val estimate: AiEstimate) : AiEstimateOutcome()
@@ -73,6 +100,8 @@ data class UiState(
     val weightView: WeightView? = null,
     val stats: StatsView? = null,
     val history: List<HistoryItem> = emptyList(),
+    val historyTab: HistoryTab = HistoryTab.MEALS,
+    val settingsForm: SettingsForm? = null,
     val sheet: SheetForm? = null,
     val storeVolatile: Boolean = false,
     val storeError: String = "",
@@ -80,15 +109,29 @@ data class UiState(
     val aiStatus: String = "",
 )
 
+private enum class DataAction {
+    IMPORT_ZERO,
+    EXPORT_ZERO,
+    EXPORT_BACKUP,
+    IMPORT_BACKUP,
+    RESTORE_BACKUP,
+}
+
 class MainState(
     private val store: Store,
     private val nowProvider: () -> Timestamp,
     private val aiService: AiEstimateService = OfflineAiEstimateService,
+    private val aiTestService: AiTestService = OfflineAiTestService,
+    private val healthService: HealthPlatformService = UnavailableHealthPlatformService,
+    private val dataGateway: DataFileGateway = UnavailableDataFileGateway,
 ) {
     private val _state = MutableStateFlow(
         UiState(storeVolatile = store.isVolatile, storeError = store.lastError),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private var restoreConfirm = false
+    private var zeroRetryBytes: ByteArray? = null
 
     fun load() {
         val settings = loadSettings()
@@ -171,11 +214,359 @@ class MainState(
             stats = stats,
             history = history,
         )
+        val form = current.settingsForm
+        if (current.screen == ScreenKind.SETTINGS && form != null &&
+            form.healthStatus == "permission dialog opened"
+        ) {
+            val status = healthService.permissionStatus()
+            if (status != HealthPermissionStatus.PENDING) {
+                current = current.copy(
+                    settingsForm = form.setHealthStatus(
+                        when (status) {
+                            HealthPermissionStatus.GRANTED -> "permission granted"
+                            HealthPermissionStatus.DENIED -> "permission denied"
+                            HealthPermissionStatus.UNAVAILABLE ->
+                                "platform unavailable on this device"
+                            else -> "request permission to read health data"
+                        },
+                    ),
+                )
+            }
+        }
         _state.value = current
     }
 
     fun openScreen(screen: ScreenKind) {
-        _state.value = _state.value.copy(screen = screen)
+        val leavingSettings = _state.value.screen == ScreenKind.SETTINGS &&
+            screen != ScreenKind.SETTINGS
+        if (leavingSettings) {
+            updateSettings { it.setError("") }
+        }
+        var next = _state.value.copy(screen = screen)
+        if (screen == ScreenKind.SETTINGS) {
+            next = next.copy(
+                settingsForm = SettingsForm.open(next.settings)
+                    .setHealthStatus(initialHealthStatus()),
+            )
+        }
+        _state.value = next
+    }
+
+    private fun initialHealthStatus(): String = when (healthService.permissionStatus()) {
+        HealthPermissionStatus.GRANTED -> "permission granted"
+        HealthPermissionStatus.UNAVAILABLE -> "platform unavailable on this device"
+        else -> "request permission to read health data"
+    }
+
+    private fun updateSettings(transform: (SettingsForm) -> SettingsForm) {
+        val form = _state.value.settingsForm ?: return
+        _state.value = _state.value.copy(settingsForm = transform(form))
+    }
+
+    fun settingsSetFocus(index: Int) = updateSettings { it.setFocus(index) }
+
+    fun settingsUpdateField(index: Int, text: String) =
+        updateSettings { it.replaceFieldText(index, text) }
+
+    fun settingsInsertText(text: String) = updateSettings { form ->
+        form.insertText(text) ?: form
+    }
+
+    fun settingsBackspace() = updateSettings { form -> form.backspace() ?: form }
+
+    fun settingsFocusNext() = updateSettings { it.focusNext() }
+
+    fun settingsFocusPrev() = updateSettings { it.focusPrev() }
+
+    fun settingsSetSex(sex: Sex) = updateSettings { it.setSex(sex) }
+
+    fun settingsSetActivity(activity: ActivityLevel) = updateSettings { it.setActivity(activity) }
+
+    fun settingsToggleHealth() = updateSettings { it.toggleHealth() }
+
+    fun settingsSetBasis(basis: GoalBasis) = updateSettings { it.setBasis(basis) }
+
+    fun settingsSetUnits(units: Units) = updateSettings { it.setUnits(units) }
+
+    fun settingsSetMode(mode: FastMode) = updateSettings { it.setMode(mode) }
+
+    fun settingsSetFastPreset(hours: Int) = updateSettings { it.setFastPreset(hours) }
+
+    fun settingsApplyBmiPreset(bmiPreset: Double) = updateSettings { it.applyBmiPreset(bmiPreset) }
+
+    fun settingsToggleReadActive() = updateSettings { it.toggleHealthReadActive() }
+
+    fun settingsToggleReadWeight() = updateSettings { it.toggleHealthReadWeight() }
+
+    fun settingsToggleWriteWeight() = updateSettings { it.toggleHealthWriteWeight() }
+
+    fun settingsToggleWriteNutrition() = updateSettings { it.toggleHealthWriteNutrition() }
+
+    fun requestHealthPermission(): Boolean {
+        val status = healthService.requestPermission()
+        val text = when (status) {
+            HealthPermissionStatus.PENDING -> "permission dialog opened"
+            HealthPermissionStatus.GRANTED -> "permission granted"
+            HealthPermissionStatus.DENIED -> "permission denied"
+            HealthPermissionStatus.UNAVAILABLE -> "platform unavailable on this device"
+            HealthPermissionStatus.NOT_REQUESTED -> "request permission to read health data"
+        }
+        updateSettings { it.setHealthStatus(text) }
+        return status == HealthPermissionStatus.GRANTED
+    }
+
+    fun testAiConnection() {
+        val form = _state.value.settingsForm ?: return
+        val status = aiTestService.test(form.aiSettings())
+        updateSettings { it.setStatus(status) }
+    }
+
+    fun submitSettings(): Boolean {
+        val form = _state.value.settingsForm ?: return false
+        val submission = form.submit(nowProvider())
+        val updated = submission.settings
+        if (updated == null) {
+            _state.value = _state.value.copy(settingsForm = submission.form)
+            return false
+        }
+        if (store.saveSettings(updated) != StoreStatus.OK) {
+            _state.value = _state.value.copy(
+                settingsForm = submission.form.setError("could not save settings"),
+                storeError = store.lastError,
+            )
+            return false
+        }
+        _state.value = _state.value.copy(
+            settings = updated,
+            settingsForm = submission.form,
+        )
+        refresh()
+        _state.value = _state.value.copy(screen = ScreenKind.DASHBOARD)
+        return true
+    }
+
+    fun cancelSettings() {
+        openScreen(ScreenKind.DASHBOARD)
+    }
+
+    fun setHistoryTab(tab: HistoryTab) {
+        _state.value = _state.value.copy(historyTab = tab)
+    }
+
+    fun openAddMeal() = openEditMeal(null)
+
+    fun openAddWeight() = openEditWeight(null)
+
+    fun openAddFast() = openEditFast(null)
+
+    fun editHistoryItem(item: HistoryItem) {
+        if (item.recordId <= 0) return
+        val current = _state.value
+        when (item.kind) {
+            HistoryItemKind.MEAL -> current.meals.firstOrNull { it.id == item.recordId }?.let(::openEditMeal)
+            HistoryItemKind.WEIGHT -> current.weights.firstOrNull { it.id == item.recordId }
+                ?.let(::openEditWeight)
+            HistoryItemKind.FAST_STORED -> current.fasts.firstOrNull { it.id == item.recordId }
+                ?.let(::openEditFast)
+            HistoryItemKind.FAST_DERIVED -> Unit
+        }
+    }
+
+    fun deleteHistoryItem(item: HistoryItem) {
+        if (item.recordId <= 0) return
+        val status = when (item.kind) {
+            HistoryItemKind.MEAL -> store.deleteMeal(item.recordId)
+            HistoryItemKind.WEIGHT -> store.deleteWeight(item.recordId)
+            HistoryItemKind.FAST_STORED -> store.deleteFast(item.recordId)
+            HistoryItemKind.FAST_DERIVED -> return
+        }
+        if (status != StoreStatus.OK) {
+            _state.value = _state.value.copy(storeError = store.lastError)
+            return
+        }
+        reloadData()
+        refresh()
+    }
+
+    private fun setDataStatus(message: String) = updateSettings { it.setDataStatus(message) }
+
+    private fun handleDataRead(action: DataAction, result: DataReadResult) {
+        when (result) {
+            is DataReadResult.Cancelled -> setDataStatus("cancelled")
+            is DataReadResult.Error -> setDataStatus(
+                result.message.ifEmpty { "could not read selected file" },
+            )
+            is DataReadResult.Data -> when (action) {
+                DataAction.IMPORT_ZERO -> performZeroImport(result.bytes)
+                DataAction.IMPORT_BACKUP -> importBackupBytes(result.bytes)
+                DataAction.RESTORE_BACKUP -> restoreBackupBytes(result.bytes)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun handleDataWrite(kind: DataFileKind, result: DataWriteResult) {
+        val fallback = if (kind == DataFileKind.ZERO_ZIP) {
+            "could not write zero export"
+        } else {
+            "could not write backup"
+        }
+        val message = when (result) {
+            is DataWriteResult.Saved -> null
+            is DataWriteResult.Cancelled -> "cancelled"
+            is DataWriteResult.Error -> result.message.ifEmpty { fallback }
+        }
+        if (message != null) {
+            setDataStatus(message)
+        } else if (kind == DataFileKind.ZERO_ZIP) {
+            setDataStatus("zero export saved")
+        } else {
+            setDataStatus("backup saved")
+        }
+    }
+
+    private fun zeroErrorText(status: ZeroStatus, err: String): String = when (status) {
+        ZeroStatus.ERR_PASSWORD_REQUIRED ->
+            "zero export is password protected - enter the password and tap import zero again"
+        ZeroStatus.ERR_BAD_PASSWORD -> "incorrect zero password"
+        ZeroStatus.ERR_ZIP -> "selected file is not a valid zero zip export"
+        ZeroStatus.ERR_JSON -> "zero export contains invalid data"
+        ZeroStatus.ERR_IO -> "could not read the zero export"
+        ZeroStatus.ERR_INVALID -> "zero export is missing expected biodata"
+        ZeroStatus.OK -> err
+    }
+
+    private fun performZeroImport(bytes: ByteArray) {
+        val form = _state.value.settingsForm ?: return
+        val password = form.fieldText(SettingsField.ZERO_PASSWORD).ifEmpty { null }
+        val imported = zeroImportZip(bytes, password)
+        if (imported.status != ZeroStatus.OK) {
+            zeroRetryBytes = if (imported.status == ZeroStatus.ERR_PASSWORD_REQUIRED ||
+                imported.status == ZeroStatus.ERR_BAD_PASSWORD
+            ) {
+                bytes
+            } else {
+                null
+            }
+            setDataStatus(zeroErrorText(imported.status, imported.error))
+            return
+        }
+        zeroRetryBytes = null
+        val saved = store.importZero(imported.data)
+        if (saved.status != StoreStatus.OK) {
+            setDataStatus("could not save imported zero data")
+            return
+        }
+        val summary = saved.summary
+        val message = "zero import: ${summary.fastsAdded} fasts, " +
+            "${summary.weightsAdded} weights, ${summary.moodsAdded} moods added " +
+            "(${summary.duplicatesSkipped} duplicates skipped)"
+        reloadAfterImport(message)
+    }
+
+    private fun summarizeBackup(prefix: String, summary: BackupSummary): String =
+        "$prefix: ${summary.mealsAdded} meals, ${summary.weightsAdded} weights, " +
+            "${summary.fastsAdded} fasts, ${summary.moodsAdded} moods added " +
+            "(${summary.duplicatesSkipped} duplicates)"
+
+    private fun importBackupBytes(bytes: ByteArray) {
+        val result = store.importBackup(String(bytes, Charsets.UTF_8))
+        if (result.status != StoreStatus.OK) {
+            setDataStatus("backup import failed (invalid backup)")
+            return
+        }
+        reloadAfterImport(summarizeBackup("backup imported", result.summary))
+    }
+
+    private fun restoreBackupBytes(bytes: ByteArray) {
+        val result = store.restoreBackup(String(bytes, Charsets.UTF_8))
+        if (result.status != StoreStatus.OK) {
+            setDataStatus("backup restore failed (invalid backup)")
+            return
+        }
+        reloadAfterImport(summarizeBackup("backup restored", result.summary))
+    }
+
+    private fun reloadAfterImport(message: String) {
+        val settings = loadSettings()
+        _state.value = _state.value.copy(
+            settings = settings,
+            settingsForm = SettingsForm.open(settings)
+                .setHealthStatus(initialHealthStatus())
+                .setDataStatus(message),
+        )
+        reloadData()
+        refresh()
+    }
+
+    fun dataImportZero() {
+        val form = _state.value.settingsForm ?: return
+        restoreConfirm = false
+        val retry = zeroRetryBytes
+        if (retry != null && form.fieldText(SettingsField.ZERO_PASSWORD).isNotEmpty()) {
+            performZeroImport(retry)
+            return
+        }
+        zeroRetryBytes = null
+        dataGateway.read(DataFileKind.ZERO_ZIP) { result ->
+            handleDataRead(DataAction.IMPORT_ZERO, result)
+        }
+    }
+
+    fun dataExportZero() {
+        _state.value.settingsForm ?: return
+        restoreConfirm = false
+        zeroRetryBytes = null
+        val exported = store.exportZero()
+        val bytes = exported.bytes
+        if (exported.status != StoreStatus.OK || bytes == null) {
+            setDataStatus("could not build zero export")
+            return
+        }
+        dataGateway.write(
+            DataFileKind.ZERO_ZIP,
+            DataFileKind.ZERO_ZIP.defaultName,
+            bytes,
+        ) { result -> handleDataWrite(DataFileKind.ZERO_ZIP, result) }
+    }
+
+    fun dataExportBackup() {
+        _state.value.settingsForm ?: return
+        restoreConfirm = false
+        zeroRetryBytes = null
+        val (status, json) = store.exportBackup()
+        if (status != StoreStatus.OK || json == null) {
+            setDataStatus("could not build backup")
+            return
+        }
+        dataGateway.write(
+            DataFileKind.JSON_BACKUP,
+            DataFileKind.JSON_BACKUP.defaultName,
+            json.toByteArray(Charsets.UTF_8),
+        ) { result -> handleDataWrite(DataFileKind.JSON_BACKUP, result) }
+    }
+
+    fun dataImportBackup() {
+        _state.value.settingsForm ?: return
+        restoreConfirm = false
+        zeroRetryBytes = null
+        dataGateway.read(DataFileKind.JSON_BACKUP) { result ->
+            handleDataRead(DataAction.IMPORT_BACKUP, result)
+        }
+    }
+
+    fun dataRestoreBackup() {
+        _state.value.settingsForm ?: return
+        if (!restoreConfirm) {
+            restoreConfirm = true
+            setDataStatus("tap restore backup again to replace all data")
+            return
+        }
+        restoreConfirm = false
+        zeroRetryBytes = null
+        dataGateway.read(DataFileKind.JSON_BACKUP) { result ->
+            handleDataRead(DataAction.RESTORE_BACKUP, result)
+        }
     }
 
     private fun updateSheet(transform: (SheetForm) -> SheetForm) {
@@ -270,7 +661,7 @@ class MainState(
         when {
             result.meal != null -> {
                 errorMessage = "could not save meal"
-                status = if (sheet.kind == SheetKind.EDIT_MEAL) {
+                status = if (sheet.kind == SheetKind.EDIT_MEAL && sheet.recordId > 0) {
                     store.updateMeal(result.meal)
                 } else {
                     store.insertMeal(result.meal).status
@@ -278,7 +669,7 @@ class MainState(
             }
             result.weight != null -> {
                 errorMessage = "could not save weigh-in"
-                status = if (sheet.kind == SheetKind.EDIT_WEIGHT) {
+                status = if (sheet.kind == SheetKind.EDIT_WEIGHT && sheet.recordId > 0) {
                     store.updateWeight(result.weight)
                 } else {
                     store.insertWeight(result.weight).status
@@ -286,7 +677,7 @@ class MainState(
             }
             result.fast != null -> {
                 errorMessage = "could not save fast"
-                status = if (sheet.kind == SheetKind.EDIT_FAST) {
+                status = if (sheet.kind == SheetKind.EDIT_FAST && sheet.recordId > 0) {
                     store.updateFast(result.fast)
                 } else {
                     store.insertFast(result.fast).status

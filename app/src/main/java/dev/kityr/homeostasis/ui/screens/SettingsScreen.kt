@@ -1,0 +1,561 @@
+package dev.kityr.homeostasis.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import dev.kityr.homeostasis.domain.energy.BMI_PRESET_HIGH
+import dev.kityr.homeostasis.domain.energy.BMI_PRESET_LOW
+import dev.kityr.homeostasis.domain.energy.BMI_PRESET_TARGET
+import dev.kityr.homeostasis.domain.energy.healthyWeightRange
+import dev.kityr.homeostasis.domain.format.fmtWeight
+import dev.kityr.homeostasis.domain.model.ActivityLevel
+import dev.kityr.homeostasis.domain.model.FastMode
+import dev.kityr.homeostasis.domain.model.GoalBasis
+import dev.kityr.homeostasis.domain.model.Sex
+import dev.kityr.homeostasis.domain.units.Units
+import dev.kityr.homeostasis.ui.components.TuiButton
+import dev.kityr.homeostasis.ui.components.TuiCard
+import dev.kityr.homeostasis.ui.components.TuiChip
+import dev.kityr.homeostasis.ui.components.TuiErrorLine
+import dev.kityr.homeostasis.ui.components.TuiField
+import dev.kityr.homeostasis.ui.form.SettingsField
+import dev.kityr.homeostasis.ui.form.SettingsForm
+import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.UiState
+import dev.kityr.homeostasis.ui.theme.DetailStyle
+import dev.kityr.homeostasis.ui.theme.FieldLabelStyle
+import dev.kityr.homeostasis.ui.theme.HomeostasisColors
+import dev.kityr.homeostasis.ui.theme.HomeostasisDimens
+import dev.kityr.homeostasis.ui.theme.WordmarkStyle
+
+private const val DATA_HINT = "zero fasting export (.zip) or homeostasis backup (.json)"
+
+@Composable
+fun SettingsScreen(state: UiState, mainState: MainState) {
+    val form = state.settingsForm ?: return
+    val scroll = rememberScrollState()
+    val requesters = remember {
+        List(SettingsField.COUNT) { BringIntoViewRequester() }
+    }
+    val safeFocus = form.focus.coerceIn(0, SettingsField.COUNT - 1)
+    LaunchedEffect(form.focus, form.focusActive) {
+        if (form.focusActive) requesters[safeFocus].bringIntoView()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("screen-settings"),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = HomeostasisDimens.maxContentWidth)
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(
+                    start = HomeostasisDimens.pagePad,
+                    end = HomeostasisDimens.pagePad,
+                    top = HomeostasisDimens.topPad,
+                    bottom = HomeostasisDimens.bottomPad,
+                ),
+            verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+        ) {
+            Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
+
+            DataCard(form, mainState, requesters)
+            ProfileCard(form, mainState, requesters)
+            HealthCard(form, mainState)
+            GoalCard(form, mainState, requesters)
+            UnitsCard(form, mainState)
+            FastingCard(form, mainState, requesters)
+            AiCard(form, mainState, requesters)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = HomeostasisDimens.cardPad),
+                verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+            ) {
+                TuiErrorLine(form.error, Modifier.testTag("settings-error"))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+                ) {
+                    TuiButton(
+                        label = "cancel",
+                        primary = false,
+                        onClick = mainState::cancelSettings,
+                        modifier = Modifier.weight(1f),
+                        testTag = "settings-cancel",
+                    )
+                    TuiButton(
+                        label = "save settings",
+                        primary = true,
+                        onClick = { mainState.submitSettings() },
+                        modifier = Modifier.weight(1f),
+                        testTag = "settings-save",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataCard(
+    form: SettingsForm,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    TuiCard(label = "DATA") {
+        Text(DATA_HINT, style = DetailStyle, color = HomeostasisColors.muted)
+        SettingsFieldRow(form, SettingsField.ZERO_PASSWORD, mainState, requesters)
+        if (form.dataStatus.isNotEmpty()) {
+            Text(
+                form.dataStatus,
+                style = DetailStyle,
+                color = HomeostasisColors.text,
+                modifier = Modifier.testTag("data-status"),
+            )
+        }
+        TuiButton(
+            label = "import zero (.zip)",
+            primary = true,
+            onClick = mainState::dataImportZero,
+            testTag = "data-import-zero",
+        )
+        TuiButton(
+            label = "export zero (.zip)",
+            primary = false,
+            onClick = mainState::dataExportZero,
+            testTag = "data-export-zero",
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+        ) {
+            TuiButton(
+                label = "export backup",
+                primary = false,
+                onClick = mainState::dataExportBackup,
+                modifier = Modifier.weight(1f),
+                testTag = "data-export-backup",
+            )
+            TuiButton(
+                label = "import backup",
+                primary = false,
+                onClick = mainState::dataImportBackup,
+                modifier = Modifier.weight(1f),
+                testTag = "data-import-backup",
+            )
+        }
+        TuiButton(
+            label = "restore backup (replace)",
+            primary = false,
+            onClick = mainState::dataRestoreBackup,
+            testTag = "data-restore-backup",
+        )
+    }
+}
+
+@Composable
+private fun ProfileCard(
+    form: SettingsForm,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    TuiCard(label = "PROFILE") {
+        SettingsFieldRow(form, SettingsField.BIRTH_DATE, mainState, requesters)
+        SettingsFieldRow(form, SettingsField.HEIGHT, mainState, requesters)
+        ChipSection("SEX") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TuiChip(
+                    label = "male",
+                    selected = form.draft.profile.sex == Sex.MALE,
+                    onClick = { mainState.settingsSetSex(Sex.MALE) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-sex-male",
+                )
+                TuiChip(
+                    label = "female",
+                    selected = form.draft.profile.sex == Sex.FEMALE,
+                    onClick = { mainState.settingsSetSex(Sex.FEMALE) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-sex-female",
+                )
+            }
+        }
+        ChipSection("ACTIVITY") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val labels = listOf("sedentary", "light", "moderate", "active", "very active")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (i in 0..2) {
+                        ActivityChip(form, mainState, i, labels[i], Modifier.weight(1f))
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ActivityChip(form, mainState, 3, labels[3], Modifier.weight(1f))
+                    ActivityChip(form, mainState, 4, labels[4], Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        ChipSection("HEALTH PLATFORM") {
+            TuiChip(
+                label = if (form.draft.profile.healthConnect) "enabled" else "disabled",
+                selected = form.draft.profile.healthConnect,
+                onClick = mainState::settingsToggleHealth,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "settings-health-platform",
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActivityChip(
+    form: SettingsForm,
+    mainState: MainState,
+    index: Int,
+    label: String,
+    modifier: Modifier,
+) {
+    TuiChip(
+        label = label,
+        selected = form.draft.profile.activity == ActivityLevel.entries[index],
+        onClick = { mainState.settingsSetActivity(ActivityLevel.entries[index]) },
+        modifier = modifier,
+        testTag = "settings-activity-$index",
+    )
+}
+
+@Composable
+private fun HealthCard(form: SettingsForm, mainState: MainState) {
+    TuiCard(label = "HEALTH") {
+        if (form.healthStatus.isNotEmpty()) {
+            Text(
+                form.healthStatus,
+                style = DetailStyle,
+                color = HomeostasisColors.muted,
+                modifier = Modifier.testTag("health-status"),
+            )
+        }
+        ChipSection("PERMISSIONS & WRITE-BACK") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HealthOptionChip(
+                        label = "read active",
+                        selected = form.draft.health.readActiveCalories,
+                        onClick = mainState::settingsToggleReadActive,
+                        modifier = Modifier.weight(1f),
+                        testTag = "health-read-active",
+                    )
+                    HealthOptionChip(
+                        label = "read weight",
+                        selected = form.draft.health.readWeight,
+                        onClick = mainState::settingsToggleReadWeight,
+                        modifier = Modifier.weight(1f),
+                        testTag = "health-read-weight",
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HealthOptionChip(
+                        label = "write weight",
+                        selected = form.draft.health.writeWeight,
+                        onClick = mainState::settingsToggleWriteWeight,
+                        modifier = Modifier.weight(1f),
+                        testTag = "health-write-weight",
+                    )
+                    HealthOptionChip(
+                        label = "write nutrition",
+                        selected = form.draft.health.writeNutrition,
+                        onClick = mainState::settingsToggleWriteNutrition,
+                        modifier = Modifier.weight(1f),
+                        testTag = "health-write-nutrition",
+                    )
+                }
+            }
+        }
+        TuiButton(
+            label = "request permission",
+            primary = false,
+            onClick = { mainState.requestHealthPermission() },
+            testTag = "health-permission",
+        )
+    }
+}
+
+@Composable
+private fun HealthOptionChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    testTag: String,
+) {
+    TuiChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        testTag = testTag,
+    )
+}
+
+@Composable
+private fun GoalCard(
+    form: SettingsForm,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    val units = form.draft.units
+    val (lowKg, highKg) = healthyWeightRange(form.heightCm())
+    val healthy = "healthy range ${fmtWeight(lowKg, units)}\u2013" +
+        "${fmtWeight(highKg, units)} ${units.weightUnit}"
+    TuiCard(label = "GOAL") {
+        SettingsFieldRow(form, SettingsField.TARGET_WEIGHT, mainState, requesters)
+        ChipSection("BASIS") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TuiChip(
+                    label = "rate",
+                    selected = form.draft.goal.basis == GoalBasis.RATE,
+                    onClick = { mainState.settingsSetBasis(GoalBasis.RATE) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-basis-rate",
+                )
+                TuiChip(
+                    label = "date",
+                    selected = form.draft.goal.basis == GoalBasis.DATE,
+                    onClick = { mainState.settingsSetBasis(GoalBasis.DATE) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-basis-date",
+                )
+            }
+        }
+        SettingsFieldRow(form, SettingsField.RATE, mainState, requesters)
+        SettingsFieldRow(form, SettingsField.TARGET_DATE, mainState, requesters)
+        Text(healthy, style = DetailStyle, color = HomeostasisColors.muted)
+        ChipSection("BMI PRESETS") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                BmiChip(form, mainState, "18.5", BMI_PRESET_LOW, Modifier.weight(1f))
+                BmiChip(form, mainState, "22", BMI_PRESET_TARGET, Modifier.weight(1f))
+                BmiChip(form, mainState, "24.9", BMI_PRESET_HIGH, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BmiChip(
+    form: SettingsForm,
+    mainState: MainState,
+    label: String,
+    preset: Double,
+    modifier: Modifier,
+) {
+    TuiChip(
+        label = label,
+        selected = false,
+        onClick = { mainState.settingsApplyBmiPreset(preset) },
+        modifier = modifier,
+        testTag = "settings-bmi-$label",
+    )
+}
+
+@Composable
+private fun UnitsCard(form: SettingsForm, mainState: MainState) {
+    TuiCard(label = "UNITS") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TuiChip(
+                label = "metric",
+                selected = form.draft.units == Units.METRIC,
+                onClick = { mainState.settingsSetUnits(Units.METRIC) },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-units-metric",
+            )
+            TuiChip(
+                label = "imperial",
+                selected = form.draft.units == Units.IMPERIAL,
+                onClick = { mainState.settingsSetUnits(Units.IMPERIAL) },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-units-imperial",
+            )
+        }
+    }
+}
+
+@Composable
+private fun FastingCard(
+    form: SettingsForm,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    TuiCard(label = "FASTING") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TuiChip(
+                label = "meal-log",
+                selected = form.draft.mode == FastMode.MEAL_LOG,
+                onClick = { mainState.settingsSetMode(FastMode.MEAL_LOG) },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-mode-meal-log",
+            )
+            TuiChip(
+                label = "classic",
+                selected = form.draft.mode == FastMode.CLASSIC,
+                onClick = { mainState.settingsSetMode(FastMode.CLASSIC) },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-mode-classic",
+            )
+        }
+        ChipSection("TARGET PRESET") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (hours in listOf(12, 14, 16, 18)) {
+                        FastPresetChip(form, mainState, hours, Modifier.weight(1f))
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FastPresetChip(form, mainState, 20, Modifier.weight(1f))
+                    FastPresetChip(form, mainState, 24, Modifier.weight(1f))
+                    TuiChip(
+                        label = "custom",
+                        selected = false,
+                        onClick = {
+                            mainState.settingsSetFocus(SettingsField.FAST_TARGET)
+                        },
+                        modifier = Modifier.weight(1f),
+                        testTag = "settings-preset-custom",
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        SettingsFieldRow(form, SettingsField.FAST_TARGET, mainState, requesters)
+        SettingsFieldRow(form, SettingsField.FAST_THRESHOLD, mainState, requesters)
+    }
+}
+
+@Composable
+private fun FastPresetChip(
+    form: SettingsForm,
+    mainState: MainState,
+    hours: Int,
+    modifier: Modifier,
+) {
+    TuiChip(
+        label = "${hours}h",
+        selected = form.draft.fast.targetMin == hours * 60,
+        onClick = { mainState.settingsSetFastPreset(hours) },
+        modifier = modifier,
+        testTag = "settings-preset-${hours}h",
+    )
+}
+
+@Composable
+private fun AiCard(
+    form: SettingsForm,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    TuiCard(label = "AI") {
+        SettingsFieldRow(form, SettingsField.AI_BASE_URL, mainState, requesters)
+        SettingsFieldRow(form, SettingsField.AI_API_KEY, mainState, requesters)
+        SettingsFieldRow(form, SettingsField.AI_MODEL, mainState, requesters)
+        TuiButton(
+            label = "test connection",
+            primary = false,
+            onClick = mainState::testAiConnection,
+            testTag = "ai-test",
+        )
+        if (form.status.isNotEmpty()) {
+            Text(
+                form.status,
+                style = DetailStyle,
+                color = HomeostasisColors.text,
+                modifier = Modifier.testTag("ai-status"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChipSection(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = FieldLabelStyle, color = HomeostasisColors.muted)
+        content()
+    }
+}
+
+@Composable
+private fun SettingsFieldRow(
+    form: SettingsForm,
+    index: Int,
+    mainState: MainState,
+    requesters: List<BringIntoViewRequester>,
+) {
+    TuiField(
+        label = form.fieldLabel(index),
+        value = form.fieldText(index),
+        onValueChange = { mainState.settingsUpdateField(index, it) },
+        placeholder = form.fieldPlaceholder(index),
+        focused = form.focus == index,
+        numeric = form.fieldIsNumeric(index),
+        onFocus = { mainState.settingsSetFocus(index) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(requesters[index]),
+        testTag = "settings-field-$index",
+    )
+}

@@ -172,12 +172,14 @@ fun TuiChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    testTag: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val background = if (selected) HomeostasisColors.bright else Color.Transparent
     val foreground = if (selected) HomeostasisColors.background else HomeostasisColors.text
     Box(
         modifier = modifier
+            .let { if (testTag != null) it.testTag(testTag) else it }
             .height(HomeostasisDimens.chipHeight)
             .background(background)
             .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
@@ -315,10 +317,12 @@ fun PathChart(
     goal: String,
     modifier: Modifier = Modifier,
     reveal: Float = 1f,
+    raw: String = "",
 ) {
     val trendPath = remember(trend) { parseChartPath(trend) }
     val bandPath = remember(band) { parseChartPath(band) }
     val goalPath = remember(goal) { parseChartPath(goal) }
+    val rawPath = remember(raw) { parseChartPath(raw) }
     Canvas(
         modifier = modifier
             .clipToBounds()
@@ -353,6 +357,17 @@ fun PathChart(
                 }
                 if (trendPath.points.size >= 2) {
                     drawPath(buildPath(trendPath), HomeostasisColors.bright, style = stroke)
+                }
+                if (rawPath.points.isNotEmpty()) {
+                    val dot = 3.dp.toPx()
+                    for (point in rawPath.points) {
+                        val q = quantized(point)
+                        drawRect(
+                            color = HomeostasisColors.text,
+                            topLeft = Offset(q.x - dot / 2f, q.y - dot / 2f),
+                            size = androidx.compose.ui.geometry.Size(dot, dot),
+                        )
+                    }
                 }
             }
         }

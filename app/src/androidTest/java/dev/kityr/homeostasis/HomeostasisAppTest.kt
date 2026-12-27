@@ -6,14 +6,28 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
+import dev.kityr.homeostasis.domain.model.Fast
+import dev.kityr.homeostasis.domain.model.FastOrigin
+import dev.kityr.homeostasis.domain.model.Meal
+import dev.kityr.homeostasis.domain.model.Settings
+import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.time.Timestamp
+import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.ui.HomeostasisApp
+import dev.kityr.homeostasis.ui.state.DataFileGateway
+import dev.kityr.homeostasis.ui.state.DataFileKind
+import dev.kityr.homeostasis.ui.state.DataReadResult
+import dev.kityr.homeostasis.ui.state.DataWriteResult
 import dev.kityr.homeostasis.ui.state.MainState
 import dev.kityr.homeostasis.ui.theme.HomeostasisTheme
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -30,9 +44,61 @@ class HomeostasisAppTest {
         stores.clear()
     }
 
-    private fun newState(): MainState {
+    private class FakeGateway(
+        var readResult: DataReadResult = DataReadResult.Cancelled,
+        var writeResult: DataWriteResult = DataWriteResult.Cancelled,
+    ) : DataFileGateway {
+        override fun read(kind: DataFileKind, onResult: (DataReadResult) -> Unit) {
+            onResult(readResult)
+        }
+
+        override fun write(
+            kind: DataFileKind,
+            suggestedName: String,
+            bytes: ByteArray,
+            onResult: (DataWriteResult) -> Unit,
+        ) {
+            onResult(writeResult)
+        }
+    }
+
+    private fun newState(gateway: DataFileGateway? = null): MainState {
         val store = Store.openInMemory(AndroidSqlDriverFactory)
         stores.add(store)
+        val state = if (gateway == null) {
+            MainState(store, { fixedNow })
+        } else {
+            MainState(store, { fixedNow }, dataGateway = gateway)
+        }
+        state.load()
+        return state
+    }
+
+    private fun populatedState(): MainState {
+        val store = Store.openInMemory(AndroidSqlDriverFactory)
+        stores.add(store)
+        val day = 86_400_000L
+        for (i in 0..5) {
+            store.insertWeight(
+                WeightEntry(at = Timestamp(fixedNow.epochMs - (6 - i) * day, 0), kg = 81.5 - i * 0.25),
+            )
+        }
+        store.insertMeal(
+            Meal.manual(Timestamp(fixedNow.epochMs - 3_600_000L, 0), 420)
+                .copy(description = "oats"),
+        )
+        store.insertMeal(
+            Meal.manual(Timestamp(fixedNow.epochMs - 5 * 3_600_000L, 0), 650)
+                .copy(description = "chicken salad"),
+        )
+        store.insertFast(
+            Fast(
+                start = Timestamp(fixedNow.epochMs - 16 * 3_600_000L, 0),
+                end = Timestamp(fixedNow.epochMs - 4 * 3_600_000L, 0),
+                targetMin = 16 * 60,
+                origin = FastOrigin.MANUAL,
+            ),
+        )
         val state = MainState(store, { fixedNow })
         state.load()
         return state
@@ -102,9 +168,11 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("sheet-cancel").performClick()
         composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithText("SETTINGS").assertIsDisplayed()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+        composeRule.onNodeWithText("DATA").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-history").performClick()
-        composeRule.onNodeWithText("HISTORY").assertIsDisplayed()
+        composeRule.onNodeWithTag("screen-history").assertIsDisplayed()
+        composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
     }
 
     @Test
@@ -117,5 +185,148 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("field-0").performTextInput("lunch")
         composeRule.onNodeWithTag("sheet-save").performClick()
         composeRule.onNodeWithText("offline:", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun historyTabsAddEditAndDelete() {
+        val state = newState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-history").performClick()
+        composeRule.onNodeWithTag("screen-history").assertIsDisplayed()
+        composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("history-add-meal").performClick()
+        composeRule.onNodeWithTag("sheet-title").assertTextContains("ADD MEAL")
+        composeRule.onNodeWithTag("field-2").performTextInput("300")
+        composeRule.onNodeWithTag("sheet-save").performClick()
+        composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
+        composeRule.onNodeWithText("300 kcal").assertIsDisplayed()
+        assertEquals(1, state.state.value.meals.size)
+
+        composeRule.onNodeWithTag("history-edit-0").performClick()
+        composeRule.onNodeWithTag("sheet-title").assertTextContains("EDIT MEAL")
+        composeRule.onNodeWithTag("field-2").performTextClearance()
+        composeRule.onNodeWithTag("field-2").performTextInput("550")
+        composeRule.onNodeWithTag("sheet-save").performClick()
+        composeRule.onNodeWithText("550 kcal").assertIsDisplayed()
+        assertEquals(550, state.state.value.meals[0].kcal)
+
+        composeRule.onNodeWithTag("history-delete-0").performClick()
+        composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
+        assertTrue(state.state.value.meals.isEmpty())
+
+        composeRule.onNodeWithTag("history-tab-fasts").performClick()
+        composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
+        composeRule.onNodeWithTag("history-add-fast").performClick()
+        composeRule.onNodeWithTag("sheet-title").assertTextContains("ADD FAST")
+        composeRule.onNodeWithTag("sheet-save").performClick()
+        composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
+        assertEquals(1, state.state.value.fasts.size)
+        composeRule.onNodeWithTag("history-tab-fasts").performClick()
+        composeRule.onNodeWithTag("history-item-0").assertIsDisplayed()
+    }
+
+    @Test
+    fun statsScreenEmpty() {
+        setApp(newState())
+        composeRule.onNodeWithTag("nav-stats").performClick()
+        composeRule.onNodeWithTag("screen-stats").assertIsDisplayed()
+        composeRule.onNodeWithText("log a weigh-in to see the chart").assertIsDisplayed()
+        composeRule.onNodeWithText("no fasts yet").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun statsScreenPopulated() {
+        val populated = populatedState()
+        populated.openScreen(dev.kityr.homeostasis.ui.state.ScreenKind.STATS)
+        setApp(populated)
+        composeRule.onNodeWithTag("stats-weight-chart").assertIsDisplayed()
+        composeRule.onNodeWithText("BMI ", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-intake-bars").assertIsDisplayed()
+        composeRule.onNodeWithText("average").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsValidationSaveAndCancel() {
+        val state = newState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+        composeRule.onNodeWithText("DATA").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings-field-0").performScrollTo()
+            .performTextClearance()
+        composeRule.onNodeWithTag("settings-field-0").performTextInput("2030-01-01")
+        composeRule.onNodeWithTag("settings-save").performScrollTo().performClick()
+        composeRule.onNodeWithText("! birth date cannot be in the future").assertIsDisplayed()
+        assertEquals(dev.kityr.homeostasis.ui.state.ScreenKind.SETTINGS, state.state.value.screen)
+
+        composeRule.onNodeWithTag("settings-field-0").performScrollTo()
+            .performTextClearance()
+        composeRule.onNodeWithTag("settings-field-0").performTextInput("1992-05-06")
+        composeRule.onNodeWithTag("settings-units-imperial").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
+        composeRule.onNodeWithText("homeostasis").assertIsDisplayed()
+        val s = state.state.value
+        assertEquals(Units.IMPERIAL, s.settings.units)
+        assertEquals(1992, s.settings.profile.birthDate.year)
+
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("settings-units-metric").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-cancel").performScrollTo().performClick()
+        composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
+        assertEquals(Units.IMPERIAL, state.state.value.settings.units)
+    }
+
+    @Test
+    fun settingsCardsAiAndHealthStatus() {
+        val state = newState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        for (label in listOf("DATA", "PROFILE", "HEALTH", "GOAL", "UNITS", "FASTING", "AI")) {
+            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("platform unavailable on this device")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("ai-test").performScrollTo().performClick()
+        composeRule.onNodeWithText("offline:", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeRule.onNodeWithTag("data-import-zero").performScrollTo().performClick()
+        composeRule.onNodeWithTag("data-status").assertTextContains("file picker unavailable")
+    }
+
+    @Test
+    fun settingsRestoreBackupTwoTap() {
+        val store = Store.openInMemory(AndroidSqlDriverFactory)
+        stores.add(store)
+        store.insertMeal(Meal.manual(fixedNow, 480).copy(description = "original"))
+        val backup = store.exportBackup().second!!
+        val gateway = FakeGateway(
+            readResult = DataReadResult.Data("backup.json", backup.toByteArray()),
+        )
+        val state = MainState(store, { fixedNow }, dataGateway = gateway)
+        state.load()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("data-restore-backup").performClick()
+        composeRule.onNodeWithText("tap restore backup again to replace all data")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("data-restore-backup").performClick()
+        composeRule.onNodeWithText("backup restored:", substring = true).assertIsDisplayed()
+        assertEquals(1, store.meals().items.size)
+        assertEquals(1, state.state.value.meals.size)
+    }
+
+    @Test
+    fun settingsFocusScrollsFocusedFieldWithKeyboard() {
+        setApp(newState())
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("settings-field-9").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings-field-9").assertIsDisplayed()
     }
 }

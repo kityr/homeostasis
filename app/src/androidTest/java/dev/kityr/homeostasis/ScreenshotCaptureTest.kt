@@ -20,7 +20,9 @@ import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.time.LocalDate
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.ui.HomeostasisApp
+import dev.kityr.homeostasis.ui.state.HistoryTab
 import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.ScreenKind
 import dev.kityr.homeostasis.ui.theme.HomeostasisTheme
 import java.io.File
 import java.io.FileOutputStream
@@ -117,5 +119,41 @@ class ScreenshotCaptureTest {
         val state = populatedState()
         state.openLogMeal()
         capture("meal-sheet-420x900.png", 420, 900, state)
+    }
+
+    @Test
+    fun captureHistory390x844() {
+        val state = populatedState()
+        state.openScreen(ScreenKind.HISTORY)
+        capture("history-meals-390x844.png", 390, 844, state)
+    }
+
+    @Test
+    fun captureHistoryFasts420x900() {
+        val state = populatedState()
+        state.openScreen(ScreenKind.HISTORY)
+        state.setHistoryTab(HistoryTab.FASTS)
+        capture("history-fasts-420x900.png", 420, 900, state)
+    }
+
+    @Test
+    fun captureStats390x844() {
+        val state = populatedState()
+        state.openScreen(ScreenKind.STATS)
+        capture("stats-390x844.png", 390, 844, state)
+    }
+
+    @Test
+    fun captureSettings390x844() {
+        val state = populatedState()
+        state.openScreen(ScreenKind.SETTINGS)
+        capture("settings-390x844.png", 390, 844, state)
+    }
+
+    @Test
+    fun captureEditMealSheet420x900() {
+        val state = populatedState()
+        state.openEditMeal(state.state.value.meals.firstOrNull())
+        capture("edit-meal-sheet-420x900.png", 420, 900, state)
     }
 }

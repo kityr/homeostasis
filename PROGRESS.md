@@ -7,11 +7,11 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M5 complete** |
-| Unit tests | **144 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M6 complete** |
+| Unit tests | **156 green** (`testDebugUnitTest`) |
 | Build | `:app:assembleDebug` successful — 14 MB debug APK |
 | Lint | `:app:lintDebug` green (warnings only) |
-| UI tests | **7 green on Pixel 7** (`connectedDebugAndroidTest`) |
+| UI tests | **19 green on Pixel 7** (`connectedDebugAndroidTest`) |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
 | Last verified | 2026-12-27 |
 
@@ -25,7 +25,7 @@ specified in `SPEC.md`.
 | M3 | Interchange (backup + Zero) | ✅ done |
 | M4 | Compose design system + primitives | ✅ done |
 | M5 | Dashboard, sheets, state, motion | ✅ done |
-| M6 | History, statistics, settings screens | ⬜ |
+| M6 | History, statistics, settings screens | ✅ done |
 | M7 | Android platform integration | ⬜ |
 | M8 | Verification and cutover | ⬜ |
 
@@ -116,12 +116,38 @@ specified in `SPEC.md`.
   validation + save, weigh-in save + week lock, cancel/navigation, AI offline
   error, screenshot capture.
 
+### M6 — History, statistics, settings screens (complete)
+- `ui.form.SettingsForm`: pure port of the C settings form (11 fields,
+  filtering/backspace/focus cycling, units conversion, BMI presets, fast
+  presets, health/AI toggles, validation strings, submit/persistence). 6 JUnit
+  tests port the C settings/form vectors plus AI config and health settings.
+- `ui.state.MainState`: settings draft lifecycle (open on entering settings,
+  cancel discard, save + refresh + return dashboard), history tabs/filter/cap
+  (100-row notice), history add/edit/delete (inserting when `recordId == 0`),
+  DATA actions with two-tap restore confirmation and Zero password retry,
+  status-line reloads, injectable `DataFileGateway`/`HealthPlatformService`/
+  `AiTestService` seams, and pending health permission refresh.
+- Compose screens replace the placeholder tabs: `HistoryScreen` (wordmark,
+  3 add buttons, meals/weights/fasts chips, item cards with edit/delete,
+  derived fasts without actions, cap footer), `StatsScreen` (weight chart with
+  raw dots added to `PathChart`, BMI/healthy range, intake card with budget
+  trailing and 7-day bars, fast stats card), `SettingsScreen` (DATA first, then
+  PROFILE/HEALTH/GOAL/UNITS/FASTING/AI cards, bottom cancel/save row, focus
+  bring-into-view above the keyboard).
+- Instrumented Compose tests expanded to 19 green on Pixel 7 (history CRUD,
+  stats empty/populated, settings validation/save/cancel, AI/health statuses,
+  restore backup two-tap, settings focus scroll); screenshot harness captures
+  history meals/fasts, stats, settings and edit-meal sheet at 390×844 / 420×900
+  and captures were visually inspected.
+
 ## Next up
 
-1. Start M6: History (tabs/edit/delete/add/backfill), Statistics (charts/BMI/
-   intake/fast stats), Settings (profile/goal/units/fasting/AI/health/DATA
-   cards) replacing the M5 placeholder tabs.
-2. Then M7: Health Connect, SAF file dialogs, AI HTTP + image picker.
+1. Start M7: wire Android platform services behind the M6 seams — Health
+   Connect (`HealthPlatformService` + calories/weight read + gated write-back),
+   SAF (`DataFileGateway` with `OpenDocument`/`CreateDocument` default names),
+   AI HTTP (`AiTestService` + estimate service via OkHttp) and image picker.
+2. Then M8: remaining C test parity, device upgrade/cutover verification, and
+   final docs/tag.
 
 ## Known caveats / deferred
 
@@ -132,8 +158,11 @@ specified in `SPEC.md`.
   `20000001` for the upgrade path.
 - M5 AI estimate sheet uses an injectable service with offline default; HTTP
   and image picker land in M7.
-- Backup/Zero UI wiring (SAF file dialogs, password prompt, DATA card) belongs
-  to M6/M7; M3 delivers the pure interchange layer and store methods.
+- M6 DATA/health/AI-test actions are wired through injectable gateways with
+  offline/unavailable defaults; real SAF file pickers, Health Connect and
+  OkHttp transport land in M7.
+- M6 screenshot harness captures all main screens/sheets (no automated
+  pixel-golden diffing enforced yet).
 - Store unit tests use `sqlite-jdbc` as a test-only dependency; device/emulator
   SQLite is exercised when UI/platform wiring lands.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as

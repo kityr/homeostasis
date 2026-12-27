@@ -16,7 +16,7 @@ behavioural reference during the port.
 | **M3** | Interchange: JSON backup, Zero import/export, ZipCrypto, dedupe | ✅ done |
 | **M4** | Compose design system and UI primitives, screenshot test setup | ✅ done |
 | **M5** | Dashboard, logging/AI/backfill sheets, single state holder, motion | ✅ done |
-| **M6** | History, statistics, settings screens (incl. DATA card) | ⬜ |
+| **M6** | History, statistics, settings screens (incl. DATA card) | ✅ done |
 | **M7** | Android platform integration: Health Connect, SAF, AI HTTP/image | ⬜ |
 | **M8** | Full verification, device upgrade test, parity sign-off, documentation | ⬜ |
 
@@ -178,18 +178,18 @@ reference sizes; UI tests compile and pass on device/emulator.
 Exit criteria: dashboard and every sheet match reference screenshots at
 390×844 / 420×900; keyboard-compact sheet verified on Pixel 7.
 
-## M6 — History, statistics and settings screens ⬜
+## M6 — History, statistics and settings screens ✅
 
-- [ ] History: meals/weights/fasts tabs, add/edit/delete, derived fasts,
+- [x] History: meals/weights/fasts tabs, add/edit/delete, derived fasts,
       100-row cap notice.
-- [ ] Statistics: weight chart + dots/band/goal/BMI, current-week intake bars,
+- [x] Statistics: weight chart + dots/band/goal/BMI, current-week intake bars,
       fast stats (average, longest, adherence).
-- [ ] Settings: DATA card first, then profile/health/goal/units/fasting/AI;
+- [x] Settings: DATA card first, then profile/health/goal/units/fasting/AI;
       validation, save/reset, scroll focused field above keyboard.
-- [ ] DATA card: ephemeral Zero password, import/export Zero zip, export/import
+- [x] DATA card: ephemeral Zero password, import/export Zero zip, export/import
       JSON backup, two-tap restore confirmation, status summary lines.
-- [ ] AI config/test-connection card with explicit offline/config/HTTP states.
-- [ ] Health card: master toggle, read/write toggles, permission/status UI.
+- [x] AI config/test-connection card with explicit offline/config/HTTP states.
+- [x] Health card: master toggle, read/write toggles, permission/status UI.
 
 Exit criteria: navigation, sheets, validation errors, settings save/reset, and
 data actions covered by Compose UI tests and golden screenshots.
