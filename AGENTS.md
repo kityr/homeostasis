@@ -1,0 +1,103 @@
+# AGENTS.md — session bootstrap
+
+Read this first every session, then skim the linked docs for the task at hand.
+`AGENT.md` (singular) is the detailed architecture/convention guide; this file
+is the quick catch-up and working agreement. Keep both in sync when the
+architecture or workflow changes.
+
+## What this repo is
+
+- Android-first Kotlin + Jetpack Compose port of Homeostasis: intermittent
+  fasting, calorie budgeting, and weight trending in one minimal monochrome
+  TUI-styled app.
+- Package/app id: `dev.kityr.homeostasis` (debug `.debug`). `compileSdk = 36`,
+  `targetSdk = 36`, `minSdk = 26`, JVM 17.
+- PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
+  abstraction over the legacy C `files/homeostasis.db` schema.
+- Current build: `versionName = "0.2.0"`, `versionCode = 20000001`.
+- Existing tests: JVM unit tests (`testDebugUnitTest`) and Compose
+  instrumented/golden tests (`app/src/androidTest`).
+
+## Docs map (source of truth)
+
+| File | Role |
+|---|---|
+| `SPEC.md` | Product/behaviour specification — source of truth |
+| `AGENT.md` | Architecture, dependencies, conventions, build machine notes |
+| `PLAN.md` | Original M0–M8 migration plan (all complete) |
+| `PROGRESS.md` | Living status / detailed completion log |
+| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5, open decisions |
+| `MIGRATION.md` | Cutover, signing, device migration notes |
+
+## Catch-up routine
+
+1. Read the **State** section below and the top of `PROGRESS.md`.
+2. Open `ROADMAP.md` for the current milestone and open items; check `git log
+   --oneline -10` and `git status --short` to see what landed since.
+3. For any change, read the relevant `SPEC.md` section and `AGENT.md` rules
+   before editing.
+4. After work: update `PROGRESS.md` (what landed + verification) and tick
+   `ROADMAP.md` items; update `SPEC.md`/`AGENT.md` if behaviour/architecture
+   changed.
+
+## State (as of roadmap creation)
+
+- M0–M8 complete: full Kotlin/Compose port, schema-compatible SQLite store,
+  JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, AI
+  HTTP/image flows, design system, screens/sheets, typography, icon, splash.
+- Baseline verified before this roadmap: JVM tests, 37 instrumented tests
+  including 9 golden screenshots, lint, debug, minified release.
+- No git remote is configured yet; no GitHub CI yet (R1).
+- Active roadmap: `ROADMAP.md`, starting at **R1 — trustworthy baseline**.
+  Known open bug: F11 weight deletion does not remove the entry from the trend.
+  Feedback items F1–F14 are tracked there with milestones and open decisions.
+
+## Build, test, lint (this machine)
+
+Compilation/tests/Gradle **must** run inside the `homeostasis-box` distrobox:
+
+```sh
+./scripts/gradle-in-box.sh testDebugUnitTest --console=plain
+./scripts/gradle-in-box.sh :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin
+./scripts/gradle-in-box.sh :app:lintDebug
+./scripts/gradle-in-box.sh :app:assembleDebug
+./scripts/gradle-in-box.sh :app:connectedDebugAndroidTest   # Pixel 7 over adb
+```
+
+- Wrapper sets `JAVA_HOME=$HOME/.local/share/jdk/jdk-17.0.21.1+2`,
+  `ANDROID_HOME=$HOME/Android/Sdk`.
+- Keep the Aliyun mirror fallbacks in `settings.gradle.kts` on this machine
+  (`dl.google.com` 404s here).
+- No ktlint/detekt configured; match `.editorconfig` and Kotlin style.
+- Run the checks yourself before claiming done; state any tool you could not
+  run.
+
+## Non-negotiable conventions (see `AGENT.md` for details)
+
+- **Domain purity:** `domain/` has no Android imports, no I/O, no clock reads;
+  pass `now`/`LocalDate` explicitly.
+- **Time:** `Timestamp(epochMs, offsetMin)`; local days use the captured
+  offset, never the device timezone.
+- **Compatibility:** never casually change SQLite table/column names, IDs, or
+  snake_case JSON wire shapes; settings JSON and backup/Zero round-trips must
+  stay backward compatible (new fields need safe defaults).
+- **Formatting:** exact strings from `SPEC.md` §4.6/§7.6 (unicode minus,
+  grouping, em dash, error prefixes).
+- **UI:** custom monochrome TUI; square corners, 1 px borders, Lora Bold for
+  titles/hero metrics, JetBrains Mono for data/chat, no icon packs/emoji.
+- **Safety:** never auto-save AI/VLM estimates; never block main thread on
+  health/HTTP; destructive actions like data reset must be explicitly guarded.
+- **Tests:** port/extend domain tests for behaviour changes; update golden
+  screenshots whenever layout changes.
+
+## Working agreement for roadmap work
+
+- One milestone/theme at a time, with its acceptance criteria in `ROADMAP.md`.
+- Bug fixes: add a failing regression test first (especially derived-view
+  invalidation like F11).
+- Wording renames must not rename persisted JSON keys.
+- Any new feature toggle, onboarding flag, or version field needs: settings
+  JSON encoding with old-default handling, store tests, UI gate checks, and a
+  `SPEC.md` note.
+- Before finishing a session, leave `PROGRESS.md`/`ROADMAP.md` accurate so the
+  next session can pick up from the files alone.

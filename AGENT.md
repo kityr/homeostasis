@@ -8,7 +8,9 @@ and is not part of this repository.
 `SPEC.md` is the behavioural source of truth. This file is the source of truth
 for architecture, dependencies, conventions, and build instructions. `PLAN.md`
 holds the milestoned migration plan and checklists; `PROGRESS.md` is the living
-status log. Update these documents on every architectural change.
+status log; `ROADMAP.md` holds post-cutover milestones and open decisions.
+`AGENTS.md` is the short per-session bootstrap that points here. Update these
+documents on every architectural change.
 
 ## Stack and conventions
 
@@ -141,7 +143,7 @@ distrobox enter homeostasis-box -- bash -lc '
   export JAVA_HOME=$HOME/.local/share/jdk/jdk-17.0.21.1+2
   export PATH=$JAVA_HOME/bin:$PATH
   export ANDROID_HOME=$HOME/Android/Sdk
-  cd /var/home/kityr/Projects/homeostasis_native && ./gradlew :app:assembleDebug
+  cd /var/home/kityr/Projects/homeostasis && ./gradlew :app:assembleDebug
 '
 ```
 
