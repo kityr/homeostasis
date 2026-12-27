@@ -233,7 +233,9 @@ specified in `SPEC.md`.
 - CI: added `.github/workflows/ci.yml` (Java 17, Android SDK 36/build-tools
   37, unit tests + lint + debug assemble on push/PR); instrumented/golden tests
   stay device-local. Configured GitHub remote.
-- Tests: 176 JVM unit tests green; debug assemble/lint re-verified.
+- Tests: 176 JVM unit tests green; 37 instrumented tests green on Pixel 7
+  (`connectedDebugAndroidTest`, including all 9 goldens); debug assemble/lint
+  re-verified.
 
 ## Next up
 
