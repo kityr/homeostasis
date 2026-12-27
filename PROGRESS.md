@@ -1,6 +1,6 @@
-# Homeostasis Native — progress tracker
+# Homeostasis — progress tracker
 
-Living status of the Kotlin + Jetpack Compose port planned in `PLAN.md` and
+Living status of the Kotlin + Jetpack Compose app planned in `PLAN.md` and
 specified in `SPEC.md`.
 
 ## Status snapshot
@@ -9,7 +9,7 @@ specified in `SPEC.md`.
 |---|---|
 | Milestone | **M0–M8 complete; R1–R2 complete** |
 | Unit tests | **179 green** (`testDebugUnitTest`)
-| Build | debug 15 MB / minified release 1.8 MB APKs successful |
+| Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (pre-existing version warnings only) |
 | UI tests | **38 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
@@ -281,21 +281,24 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R3 — feature toggles, onboarding, and reset in `ROADMAP.md`. Cutover tag
-records the M8 state; see `MIGRATION.md` for signing and device notes.
+R3 — feature toggles, onboarding, and reset in `ROADMAP.md`. Latest release:
+`v0.3.0` (`Homeostasis v0.3.0` GitHub Release); cutover tag records the M8
+state. See `RELEASING.md` for the current release flow and `MIGRATION.md` for
+the historical cutover notes.
 
 ## Known caveats / deferred
 
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
   on the Pixel 7; release keeps `dev.kityr.homeostasis`, with versionCode
   derived from series `20000000 + major*10000 + minor*100 + patch` (current
-  `20000201`) to stay above the C app's `20000000`.
+  `20000300`) to stay above the C app's `20000000`.
 - Golden screenshots are bound to the Android font rasterizer/device class
   (generated on Pixel 7 API 37); use the 0.5% tolerance or regenerate via
   `ScreenshotCaptureTest` when the design changes.
-- Gradle release output is unsigned; the cutover device APK was locally signed
-  with the existing debug keystore so it upgrades the C-built test APK. No
-  production/release keystore is checked in.
+- Gradle release output is unsigned unless the `RELEASE_*` env vars are set;
+  tagged releases are signed in CI with the dedicated release keystore stored
+  in GitHub Actions secrets (see `RELEASING.md`). No keystore is checked in.
+  The historical cutover device APK was locally signed with the debug keystore.
 - AI real-network flows require a configured base URL/key; unit tests cover
   config/offline/HTTP errors via a fake OkHttp interceptor, and the device UI
   surfaces explicit error/status strings.
@@ -305,4 +308,4 @@ records the M8 state; see `MIGRATION.md` for signing and device notes.
   records, budgets, and backup/export payloads remain exact.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as
   fallback repositories in `settings.gradle.kts`.
-- The C reference lives at `../homeostasis_sdl3` (commit `934f393`).
+- The legacy C/SDL3 reference (commit `934f393`) is not part of this repository.

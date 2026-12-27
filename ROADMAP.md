@@ -1,4 +1,4 @@
-# Homeostasis Native — post-cutover roadmap
+# Homeostasis — post-cutover roadmap
 
 Living roadmap built from the first round of hands-on feedback after the M8
 cutover. `SPEC.md` remains the behavioural source of truth; this file tracks

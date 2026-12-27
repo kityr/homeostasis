@@ -1,10 +1,11 @@
-# Homeostasis Native — migration plan
+# Homeostasis — migration plan (M0–M8, complete)
 
-Goal: replace the existing C / SDL3 app (`../homeostasis_sdl3`, reference commit
-`934f393`) with a single Android-first Kotlin + Jetpack Compose application.
-Desktop is not a target. `SPEC.md` is the behavioural source of truth; the C
-implementation, its 141-test suite, and `tests/fixtures/zero/` are the
-behavioural reference during the port.
+Historical plan: replaced the legacy C / SDL3 app (reference commit `934f393`)
+with a single Android-first Kotlin + Jetpack Compose application. Desktop is
+not a target. `SPEC.md` is the behavioural source of truth; the legacy C
+implementation, its 141-test suite, and `tests/fixtures/zero/` were the
+behavioural reference during the port. See `AGENTS.md`, `PROGRESS.md`, and
+`ROADMAP.md` for current status and next steps.
 
 ## Milestone overview
 

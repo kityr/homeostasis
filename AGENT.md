@@ -1,9 +1,9 @@
-# Homeostasis Native — project guide for agents
+# Homeostasis — project guide for agents
 
-Android-first Kotlin + Jetpack Compose port of the Homeostasis product described
-in `SPEC.md`. The previous C / SDL3 implementation lives in
-`../homeostasis_sdl3` (behavioural reference commit `934f393`, 141 tests green)
-and is not part of this repository.
+Android-first Kotlin + Jetpack Compose app implementing the product described
+in `SPEC.md`. The legacy C / SDL3 implementation (behavioural reference commit
+`934f393`, 141 tests green) is not part of this repository; see `AGENTS.md`
+for the current session bootstrap and `RELEASING.md` for releases.
 
 `SPEC.md` is the behavioural source of truth. This file is the source of truth
 for architecture, dependencies, conventions, and build instructions. `PLAN.md`
@@ -156,12 +156,12 @@ Do not remove the mirrors while building on this machine.
 
 ## Behavioural reference
 
-- Spec: `SPEC.md` (also copied verbatim from `../homeostasis_sdl3/SPEC.md`).
-- C domain sources: `../homeostasis_sdl3/src/domain/`, store in `src/store/`.
-- C test vectors: `../homeostasis_sdl3/tests/test_*.c` (port literally; keep
-  fixture vectors under `app/src/test/resources/fixtures/zero/`).
-- Fixture password and expected counts: see `../homeostasis_sdl3/tests/test_zero.c`
-  and `PROGRESS.md` (1054 fasts / 3 weights / 3 moods).
+- Spec: `SPEC.md` is the source of truth (originally copied from the legacy
+  C/SDL3 project, which is not part of this repository).
+- Legacy C domain/store sources and test vectors lived under
+  `../homeostasis_sdl3/` during the M0–M8 port; keep fixture vectors in
+  `app/src/test/resources/fixtures/zero/`.
+- Fixture expected counts: see `PROGRESS.md` (1054 fasts / 3 weights / 3 moods).
 
 ## Porting rules
 

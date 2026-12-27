@@ -1,8 +1,9 @@
 # Migration and cutover notes (C/SDL3 → Kotlin/Compose)
 
-Milestone M8 completes the Android-first Kotlin + Jetpack Compose port. The
-C / SDL3 implementation remains in `../homeostasis_sdl3` at commit `934f393`
-as the behavioural reference and in the tag history.
+Milestone M8 completes the Android-first Kotlin + Jetpack Compose app. The
+legacy C / SDL3 implementation remains the behavioural reference and is kept
+in the tag history. For the current signing/release procedure see
+`RELEASING.md`.
 
 ## Compatibility guarantees
 

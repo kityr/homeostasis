@@ -7,9 +7,8 @@ architecture or workflow changes.
 
 ## What this repo is
 
-- Android-first Kotlin + Jetpack Compose port of Homeostasis: intermittent
-  fasting, calorie budgeting, and weight trending in one minimal monochrome
-  TUI-styled app.
+- Android-first Kotlin + Jetpack Compose app: intermittent fasting, calorie
+  budgeting, and weight trending in one minimal monochrome TUI-styled app.
 - Package/app id: `dev.kityr.homeostasis` (debug `.debug`). `compileSdk = 36`,
   `targetSdk = 36`, `minSdk = 26`, JVM 17.
 - PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
@@ -43,13 +42,14 @@ architecture or workflow changes.
    `ROADMAP.md` items; update `SPEC.md`/`AGENT.md` if behaviour/architecture
    changed.
 
-## State (as of roadmap creation)
+## State (current)
 
-- M0–M8 complete: full Kotlin/Compose port, schema-compatible SQLite store,
-  JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, AI
+- M0–M8 complete: full Kotlin/Compose app, schema-compatible SQLite store,
+  JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
-- Baseline verified before this roadmap: JVM tests, 37 instrumented tests
-  including 9 golden screenshots, lint, debug, minified release.
+- Latest verification: 179 JVM unit tests, 38 instrumented tests including 9
+  golden screenshots on Pixel 7, lint, debug, minified release. Latest
+  published release: `v0.3.0`.
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
@@ -58,7 +58,8 @@ architecture or workflow changes.
   tags and attaches APK/SHA-256/R8 mapping to a GitHub Release. Release
   signing env vars `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`,
   `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` are required for signed local
-  release builds; GitHub secrets hold the base64 keystore and passwords.
+  release builds; GitHub secrets hold the base64 keystore and passwords
+  (configured; `v0.3.0` published).
 - **R1 complete** — F11 weight-delete/trend bug fixed (stale Health Connect
   weight no longer merged as a trend sample), derived-view invalidation audit
   covered, versioning set up (`VERSIONING.md`, Settings footer), CI added.
