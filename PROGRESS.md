@@ -273,9 +273,11 @@ specified in `SPEC.md`.
 - Documented secrets and release procedure in `RELEASING.md`; verified local
   signed `0.3.0` release build (certificate `CN=Homeostasis`), correct
   `versionCode 20000300`, and R8 mapping output.
-- GitHub repo secrets still need to be populated before pushing the first
-  release tag; previous device build was debug-keystore-signed, so first
-  release-key install requires uninstall/reinstall + backup restore.
+- GitHub repo secrets populated; `v0.3.0` tag published release
+  `Homeostasis v0.3.0` (run 52140947070) with
+  `homeostasis-0.3.0.apk`, `.apk.sha256`, and `-mapping.txt`. The previous
+  device build was debug-keystore-signed, so the first release-key install
+  requires uninstall/reinstall + backup restore.
 
 ## Next up
 
