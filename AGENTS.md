@@ -14,7 +14,7 @@ architecture or workflow changes.
   `targetSdk = 36`, `minSdk = 26`, JVM 17.
 - PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
   abstraction over the legacy C `files/homeostasis.db` schema.
-- Current build: `versionName = "0.2.1"`, `versionCode = 20000201` (derived
+- Current build: `versionName = "0.3.0"`, `versionCode = 20000300` (derived
   from the semver policy in `VERSIONING.md`).
 - Existing tests: JVM unit tests (`testDebugUnitTest`) and Compose
   instrumented/golden tests (`app/src/androidTest`).
@@ -55,8 +55,12 @@ architecture or workflow changes.
 - **R1 complete** — F11 weight-delete/trend bug fixed (stale Health Connect
   weight no longer merged as a trend sample), derived-view invalidation audit
   covered, versioning set up (`VERSIONING.md`, Settings footer), CI added.
-- Active roadmap: `ROADMAP.md`, starting at **R2 — quick UX and wording
-  polish**. Feedback items F1–F14 are tracked there with milestones and open
+- **R2 complete** — VLM Analysis rename, image-path field removed in favor of
+  picker attachment, settings reordered (Profile top → Data bottom) with pinned
+  save bar, calorie rounding setting (default round daily intake up to 100),
+  affected goldens refreshed.
+- Active roadmap: `ROADMAP.md`, starting at **R3 — feature toggles, onboarding,
+  and reset**. Feedback items F1–F14 are tracked there with milestones and open
   decisions.
 
 ## Build, test, lint (this machine)

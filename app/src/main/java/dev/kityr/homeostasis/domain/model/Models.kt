@@ -167,6 +167,7 @@ data class Settings(
     val fast: FastSettings,
     val ai: AiSettings,
     val weekBudget: WeekBudget,
+    val roundCaloriesUp: Boolean = true,
 ) {
     companion object {
         fun default(): Settings = Settings(
@@ -178,6 +179,7 @@ data class Settings(
             fast = FastSettings.default(),
             ai = AiSettings.default(),
             weekBudget = WeekBudget(),
+            roundCaloriesUp = true,
         )
     }
 }

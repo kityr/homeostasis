@@ -77,28 +77,34 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 **Exit:** CI green on a clean checkout; regression tests fail on the old
 weight-delete bug and pass on the fix.
 
-### R2 — Quick UX and wording polish
+### R2 — Quick UX and wording polish ✅
 **Goal:** low-risk wins that do not change data shape.
 
-- [ ] **F3** Rename “AI” → “VLM Analysis” consistently across dashboard sheet
-      labels, settings card/test button, error text, tests, and `SPEC.md`
-      wording notes. Keep settings JSON/wire field names unchanged.
-- [ ] **F2** Remove `AiEstimateField.IMAGE_PATH` from the VLM sheet; replace
-      with (or defer to) the existing image picker path. No hand-typed paths.
-      Keep text-only estimates working.
-- [ ] **F1** Reorganize settings into compartments: profile first, then
-      health/goal/units/fasting/VLM, data last. Keep focus order/tags stable
-      enough for UI tests or update them.
-- [ ] **F7** Floating save action: pinned bottom bar/button on settings,
-      visible while scrolling; keep cancel reachable; respect IME/insets.
-- [ ] **F14** Calorie rounding-up policy: specify exact rule (display vs
-      stored/budget math) and apply via a pure domain helper with boundary
-      tests (0, 100, 101 kcal; weekly tracker/remaining interactions). Keep
-      backup/wire values unchanged unless spec says otherwise.
-- [ ] Refresh/expand screenshot goldens affected by layout changes.
+- [x] **F3** Renamed user-facing “AI” to “VLM Analysis” across the meal-log
+      button, sheet title/error text, settings card and field labels, offline
+      copy, SPEC, and tests. Internal/settings JSON keys and DB source values
+      stay unchanged for compatibility.
+- [x] **F2** Removed `AiEstimateField.IMAGE_PATH` and the typed image-path
+      field from the VLM sheet; only the image picker can attach an image, and
+      the picked filename is shown with a change-image action. Text-only
+      analysis still works via description.
+- [x] **F1** Settings reordered and compartmentalized: Profile top, then
+      Health, Goal, Units, Calories, Fasting, VLM Analysis, and Data at the
+      very bottom; added a Calories compartment for rounding.
+- [x] **F7** Pinned bottom action bar with cancel/save always visible; scroll
+      content stops above it and IME resizing keeps it above the keyboard.
+- [x] **F14** Calorie rounding is now a setting (`round_calories_up`, default
+      on). When on, each day's raw intake total is rounded up to the next
+      100 kcal for dashboard display/progress, weekly tracker/balance, and
+      stats bars/totals; stored meal kcal, budgets, backups, and exports stay
+      exact. Pure helper `roundKcalUpTo100` has boundary tests (0/1/100/101/
+      1482) and view/stats tests cover enabled/disabled and tracker rollup.
+- [x] Refreshed affected screenshot goldens (dashboard, stats, settings,
+      meal/weigh-in sheets) and updated UI tests (pinned buttons, settings
+      order, VLM sheet, rounding toggle).
 
-**Exit:** UI goldens updated; domain tests cover rounding boundaries; no
-schema/backup changes.
+**Exit:** 179 JVM tests and 38 instrumented tests (all 9 goldens) green;
+settings field is additive (settings JSON version stays 1, backup v1 unchanged).
 
 ### R3 — Feature toggles, onboarding, and reset (data-aware)
 **Goal:** let the app be shaped to the user without losing data.

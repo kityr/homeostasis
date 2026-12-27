@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.kityr.homeostasis.ui.components.TuiButton
 import dev.kityr.homeostasis.ui.components.TuiErrorLine
 import dev.kityr.homeostasis.ui.components.TuiField
+import dev.kityr.homeostasis.ui.form.AiEstimateField
 import dev.kityr.homeostasis.ui.form.EditFastField
 import dev.kityr.homeostasis.ui.form.EditMealField
 import dev.kityr.homeostasis.ui.form.EditWeightField
@@ -138,8 +139,16 @@ private fun SheetContent(
             )
             SheetFields(form, gap, mainState)
             if (form.kind == SheetKind.AI_ESTIMATE) {
+                if (form.attachmentName.isNotEmpty()) {
+                    Text(
+                        "image: ${form.attachmentName}",
+                        style = DetailStyle,
+                        color = HomeostasisColors.text,
+                        modifier = Modifier.testTag("sheet-image-name"),
+                    )
+                }
                 TuiButton(
-                    label = "pick image",
+                    label = if (form.attachmentName.isEmpty()) "pick image" else "change image",
                     primary = false,
                     onClick = mainState::pickAiImage,
                     testTag = "sheet-pick-image",
@@ -156,7 +165,7 @@ private fun SheetContent(
             TuiErrorLine(form.error, Modifier.testTag("sheet-error"))
             if (form.kind == SheetKind.LOG_MEAL) {
                 TuiButton(
-                    label = "AI estimate",
+                    label = "VLM analysis",
                     primary = false,
                     onClick = mainState::openAiEstimateFromMealSheet,
                     testTag = "sheet-ai",
@@ -275,8 +284,7 @@ private fun SheetFields(form: SheetForm, gap: Dp, mainState: MainState) {
             SheetField(form, EditFastField.TARGET_HOURS, mainState, Modifier.fillMaxWidth())
         }
         SheetKind.AI_ESTIMATE -> {
-            SheetField(form, 0, mainState, Modifier.fillMaxWidth())
-            SheetField(form, 1, mainState, Modifier.fillMaxWidth())
+            SheetField(form, AiEstimateField.DESCRIPTION, mainState, Modifier.fillMaxWidth())
         }
         SheetKind.NONE -> Unit
     }

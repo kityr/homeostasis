@@ -171,7 +171,7 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-settings").performClick()
         composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
-        composeRule.onNodeWithText("DATA").assertIsDisplayed()
+        composeRule.onNodeWithText("PROFILE").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-history").performClick()
         composeRule.onNodeWithTag("screen-history").assertIsDisplayed()
         composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
@@ -183,7 +183,9 @@ class HomeostasisAppTest {
         setApp(state)
         composeRule.onNodeWithTag("log-meal").performClick()
         composeRule.onNodeWithTag("sheet-ai").performClick()
-        composeRule.onNodeWithTag("sheet-title").assertTextContains("AI ESTIMATE")
+        composeRule.onNodeWithTag("sheet-title").assertTextContains("VLM ANALYSIS")
+        composeRule.onNodeWithTag("field-1").assertDoesNotExist()
+        composeRule.onNodeWithTag("sheet-pick-image").assertIsDisplayed()
         composeRule.onNodeWithTag("field-0").performTextInput("lunch")
         composeRule.onNodeWithTag("sheet-save").performClick()
         composeRule.onNodeWithText("offline:", substring = true).assertIsDisplayed()
@@ -254,12 +256,13 @@ class HomeostasisAppTest {
         setApp(state)
         composeRule.onNodeWithTag("nav-settings").performClick()
         composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
-        composeRule.onNodeWithText("DATA").assertIsDisplayed()
+        composeRule.onNodeWithText("PROFILE").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-save").assertIsDisplayed()
 
         composeRule.onNodeWithTag("settings-field-0").performScrollTo()
             .performTextClearance()
         composeRule.onNodeWithTag("settings-field-0").performTextInput("2030-01-01")
-        composeRule.onNodeWithTag("settings-save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithText("! birth date cannot be in the future").assertIsDisplayed()
         assertEquals(dev.kityr.homeostasis.ui.state.ScreenKind.SETTINGS, state.state.value.screen)
 
@@ -267,7 +270,7 @@ class HomeostasisAppTest {
             .performTextClearance()
         composeRule.onNodeWithTag("settings-field-0").performTextInput("1992-05-06")
         composeRule.onNodeWithTag("settings-units-imperial").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings-save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
         composeRule.onNodeWithText("homeostasis").assertIsDisplayed()
         val s = state.state.value
@@ -276,7 +279,7 @@ class HomeostasisAppTest {
 
         composeRule.onNodeWithTag("nav-settings").performClick()
         composeRule.onNodeWithTag("settings-units-metric").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings-cancel").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-cancel").performClick()
         composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
         assertEquals(Units.IMPERIAL, state.state.value.settings.units)
     }
@@ -286,7 +289,7 @@ class HomeostasisAppTest {
         val state = newState()
         setApp(state)
         composeRule.onNodeWithTag("nav-settings").performClick()
-        for (label in listOf("DATA", "PROFILE", "HEALTH", "GOAL", "UNITS", "FASTING", "AI")) {
+        for (label in listOf("PROFILE", "HEALTH", "GOAL", "UNITS", "CALORIES", "FASTING", "VLM ANALYSIS", "DATA")) {
             composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
         composeRule.onNodeWithText("platform unavailable on this device")
@@ -298,7 +301,8 @@ class HomeostasisAppTest {
             .assertIsDisplayed()
 
         composeRule.onNodeWithTag("data-import-zero").performScrollTo().performClick()
-        composeRule.onNodeWithTag("data-status").assertTextContains("file picker unavailable")
+        composeRule.onNodeWithTag("data-status").performScrollTo()
+            .assertTextContains("file picker unavailable")
     }
 
     @Test
@@ -314,11 +318,14 @@ class HomeostasisAppTest {
         state.load()
         setApp(state)
         composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("data-restore-backup").performClick()
+        composeRule.onNodeWithTag("data-restore-backup").performScrollTo().performClick()
         composeRule.onNodeWithText("tap restore backup again to replace all data")
+            .performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithTag("data-restore-backup").performClick()
-        composeRule.onNodeWithText("backup restored:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("data-restore-backup").performScrollTo().performClick()
+        composeRule.onNodeWithText("backup restored:", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         assertEquals(1, store.meals().items.size)
         assertEquals(1, state.state.value.meals.size)
     }
@@ -344,6 +351,17 @@ class HomeostasisAppTest {
             dev.kityr.homeostasis.ui.state.ScreenKind.DASHBOARD,
             state.state.value.screen,
         )
+    }
+
+    @Test
+    fun settingsCalorieRoundingToggleSaves() {
+        val state = newState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        assertTrue(state.state.value.settings.roundCaloriesUp)
+        composeRule.onNodeWithTag("settings-rounding-exact").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performClick()
+        assertTrue(!state.state.value.settings.roundCaloriesUp)
     }
 
     @Test

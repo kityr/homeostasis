@@ -5,7 +5,7 @@ affects, and never reuse or decrease a value.
 
 ## App version
 
-`versionName` is semantic `major.minor.patch` (currently `0.2.1`), defined once
+`versionName` is semantic `major.minor.patch` (currently `0.3.0`), defined once
 in `app/build.gradle.kts`. `versionCode` is derived from it:
 
 ```

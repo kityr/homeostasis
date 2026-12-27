@@ -69,9 +69,9 @@ data class SettingsForm(
             SettingsField.TARGET_DATE -> "TARGET DATE"
             SettingsField.FAST_TARGET -> "FAST TARGET (H)"
             SettingsField.FAST_THRESHOLD -> "FAST THRESHOLD (H)"
-            SettingsField.AI_BASE_URL -> "AI BASE URL"
-            SettingsField.AI_API_KEY -> "AI API KEY"
-            SettingsField.AI_MODEL -> "AI MODEL"
+            SettingsField.AI_BASE_URL -> "VLM BASE URL"
+            SettingsField.AI_API_KEY -> "VLM API KEY"
+            SettingsField.AI_MODEL -> "VLM MODEL"
             SettingsField.ZERO_PASSWORD -> "ZERO PASSWORD"
             else -> ""
         }
@@ -135,6 +135,9 @@ data class SettingsForm(
         copy(draft = draft.copy(goal = draft.goal.copy(basis = basis)))
 
     fun setMode(mode: FastMode): SettingsForm = copy(draft = draft.copy(mode = mode))
+
+    fun setCalorieRounding(roundUp: Boolean): SettingsForm =
+        copy(draft = draft.copy(roundCaloriesUp = roundUp))
 
     fun toggleHealthReadActive(): SettingsForm =
         copy(

@@ -128,11 +128,12 @@ Two modes, chosen in settings:
   merge-import (dedupe) and restore/replace (preserves IDs).
 - Dedupe rules for import merges in §6.3.
 
-### 3.6 AI meal estimation (planned)
+### 3.6 VLM analysis for meals (planned)
 
 - OpenAI-compatible chat-completions endpoint, configurable base URL, API key,
   model.
-- Text and/or image input (image downscaled to ≤ 1024 px JPEG before sending).
+- Text and/or picked image input (image downscaled to ≤ 1024 px JPEG before
+  sending; no typed image-path field).
 - Strict JSON response schema, lenient parse (fenced/embedded JSON accepted).
 - Result prefills an editable meal form; never auto-saved. Explicit offline /
   error states.
@@ -143,9 +144,13 @@ Two modes, chosen in settings:
 - Goal: target weight, rate or date (basis selectable), BMI-based weight
   presets (18.5 / 22 / 24.9), healthy weight range display.
 - Units: metric (kg/cm) or imperial (lb/in) — display only, internal metric.
+- Calories: calorie rounding preference — exact or round daily intake up to
+  the next 100 kcal (default on).
 - Fasting: mode (classic / meal-log), target duration, threshold duration,
   preset picker (12/14/16/18/20/24 h + custom) — lives here, not on the card.
-- AI configuration + test button.
+- VLM Analysis configuration + test button.
+- Profile sits at the top; Data sits at the very bottom. Settings use a pinned
+  bottom cancel/save bar.
 
 ### 3.8 Statistics screen (planned)
 
@@ -380,12 +385,12 @@ the stored offset; "today"/week boundaries use current device offset.
 | **MoodEntry** | `id`, `at`, `emotion: int`, `note?` |
 | **Profile** | `birth_date`, `sex: Male \| Female`, `height_cm`, `activity` (5 levels), `health_connect: bool` |
 | **Goal** | `target_weight_kg`, `rate_kg_per_week`, `target_date`, `basis: Rate \| Date` |
-| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }`, `week_budget?: { week_start, daily_budget_kcal }` |
+| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `round_calories_up: bool`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }` (legacy key name for VLM settings), `week_budget?: { week_start, daily_budget_kcal }` |
 
 Defaults: profile (1990-01-01, Male, 175 cm, Moderate, health off); goal
-(75 kg, −0.5 kg/week, 2026-12-31, Rate basis); mode MealLog; metric; fast
-target 16 h, threshold 12 h; AI (OpenAI base URL `https://api.openai.com/v1`,
-`gpt-4o-mini`, empty key).
+(75 kg, −0.5 kg/week, 2026-12-31, Rate basis); mode MealLog; metric; calorie
+rounding up to 100 on; fast target 16 h, threshold 12 h; VLM (OpenAI base URL
+`https://api.openai.com/v1`, `gpt-4o-mini`, empty key).
 
 ### 5.2 Persistence expectations
 
@@ -448,7 +453,7 @@ Import maps:
 - Moods: `(timestamp, emotion, note or empty)`.
 - Meals (backup): dedupe on a stable key (e.g. timestamp + kcal + description).
 
-### 6.4 AI estimation contract
+### 6.4 VLM analysis contract
 
 Request to `/chat/completions` with text and/or image (image base64 JPEG
 ≤ 1024 px). Model must return JSON:
@@ -552,7 +557,9 @@ nutrient fields optional). Prefill meal form; user edits/confirms before save.
 **2. Calories card**
 - Label `CALORIES`; trailing `2,100 / DAY` (or `— / DAY`).
 - Row: today intake (28 px bold bright, thousands grouped) + `/ <budget> kcal
-  today` (11 px muted, baseline-aligned).
+  today` (11 px muted, baseline-aligned). With calorie rounding enabled,
+  each day's intake total is rounded up to the next 100 kcal for display,
+  trackers, progress, and stats; stored meal kcal remains exact.
 - Meter: today intake / budget (clamped).
 - Weekly row: `weekly tracker` (11 px muted) left, signed week balance right
   (12 px text): format `−1,240 kcal` (negative = under budget; `+x kcal` over;

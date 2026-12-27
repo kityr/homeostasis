@@ -82,7 +82,7 @@ class OkHttpAiEstimateService(
             return AiEstimateOutcome.Failure(httpFailureMessage(response))
         }
         val estimate = aiParseEstimate(response.body)
-            ?: return AiEstimateOutcome.Failure("AI returned invalid estimate")
+            ?: return AiEstimateOutcome.Failure("VLM returned invalid estimate")
         return AiEstimateOutcome.Success(estimate)
     }
 }

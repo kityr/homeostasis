@@ -109,7 +109,7 @@ object OfflineAiEstimateService : AiEstimateService {
         settings: AiSettings,
         description: String,
         imagePath: String,
-    ): AiEstimateOutcome = AiEstimateOutcome.Failure("offline: AI requests are not available yet")
+    ): AiEstimateOutcome = AiEstimateOutcome.Failure("offline: VLM requests are not available yet")
 }
 
 data class UiState(
@@ -346,6 +346,9 @@ class MainState(
     fun settingsSetUnits(units: Units) = updateSettings { it.setUnits(units) }
 
     fun settingsSetMode(mode: FastMode) = updateSettings { it.setMode(mode) }
+
+    fun settingsSetCalorieRounding(roundUp: Boolean) =
+        updateSettings { it.setCalorieRounding(roundUp) }
 
     fun settingsSetFastPreset(hours: Int) = updateSettings { it.setFastPreset(hours) }
 
@@ -679,7 +682,7 @@ class MainState(
                     pickedAiImageDataUrl = result.dataUrl
                     val updated = current
                         .clearError()
-                        .replaceFieldText(AiEstimateField.IMAGE_PATH, result.name)
+                        .copy(attachmentName = result.name)
                     _state.value = _state.value.copy(sheet = updated, aiStatus = "")
                 }
             }
@@ -723,9 +726,6 @@ class MainState(
 
     fun updateSheetField(index: Int, text: String) {
         val sheet = _state.value.sheet ?: return
-        if (sheet.kind == SheetKind.AI_ESTIMATE && index == AiEstimateField.IMAGE_PATH) {
-            pickedAiImageDataUrl = null
-        }
         val next = sheet.replaceFieldText(index, text)
         _state.value = _state.value.copy(sheet = next)
     }
@@ -806,11 +806,10 @@ class MainState(
 
     private fun submitAiEstimate(sheet: SheetForm, now: Timestamp): Boolean {
         val description = sheet.fieldText(AiEstimateField.DESCRIPTION)
-        val typedImage = sheet.fieldText(AiEstimateField.IMAGE_PATH)
-        val imageInput = pickedAiImageDataUrl ?: typedImage
+        val imageInput = pickedAiImageDataUrl ?: ""
         if (description.isEmpty() && imageInput.isEmpty()) {
             _state.value = _state.value.copy(
-                sheet = sheet.setError("enter a description or image path"),
+                sheet = sheet.setError("enter a description or pick an image"),
             )
             return false
         }

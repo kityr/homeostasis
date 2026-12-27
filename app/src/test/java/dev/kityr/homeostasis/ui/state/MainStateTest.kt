@@ -163,7 +163,7 @@ class MainStateTest {
         val meal = store.meals().items[0]
         assertEquals(650, meal.kcal)
         assertEquals("oats", meal.description)
-        assertEquals("650", state.state.value.caloriesView!!.todayIntake)
+        assertEquals("700", state.state.value.caloriesView!!.todayIntake)
     }
 
     private fun MainState.mealsCount(): Int = state.value.meals.size
@@ -254,7 +254,7 @@ class MainStateTest {
         val state = setup(memoryStore())
         state.openAiEstimate()
         assertFalse(state.submitSheet())
-        assertEquals("enter a description or image path", state.state.value.sheet?.error)
+        assertEquals("enter a description or pick an image", state.state.value.sheet?.error)
         state.updateSheetField(0, "lunch")
         assertFalse(state.submitSheet())
         assertTrue(state.state.value.sheet!!.error.startsWith("offline:"))
@@ -449,7 +449,7 @@ class MainStateTest {
         assertEquals("soup", store.meals().items[0].description)
         assertEquals(79.0, state.state.value.weightView!!.currentKg, 1e-9)
         assertTrue(state.state.value.stats!!.weight.hasWeight)
-        assertEquals("410", state.state.value.caloriesView!!.todayIntake)
+        assertEquals("500", state.state.value.caloriesView!!.todayIntake)
 
         gateway.nextWrite = DataWriteResult.Cancelled
         state.dataExportZero()
@@ -840,7 +840,8 @@ class MainStateTest {
         state.openAiEstimate()
         state.pickAiImage()
         val sheet = assertNotNull(state.state.value.sheet)
-        assertEquals("photo.jpg", sheet.fieldText(AiEstimateField.IMAGE_PATH))
+        assertEquals(1, sheet.fieldCount)
+        assertEquals("photo.jpg", sheet.attachmentName)
         assertTrue(state.submitSheet())
         assertEquals("data:image/jpeg;base64,AAAA", pickedImage)
         assertEquals(SheetKind.LOG_MEAL, state.state.value.sheet?.kind)

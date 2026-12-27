@@ -71,6 +71,11 @@ fun fmtGrouped(value: Long): String {
 
 fun fmtKcalRound(kcal: Double): String = fmtGrouped(cRound(kcal))
 
+fun roundKcalUpTo100(kcal: Double): Double {
+    if (!kcal.isFinite() || kcal <= 0.0) return 0.0
+    return ceil(kcal / 100.0) * 100.0
+}
+
 fun fmtSignedKcal(kcal: Double): String {
     val rounded = cRound(kcal)
     return when {

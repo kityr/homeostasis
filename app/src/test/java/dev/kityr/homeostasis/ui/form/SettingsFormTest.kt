@@ -50,7 +50,7 @@ class SettingsFormTest {
         assertEquals("gpt-4o-mini", form.fieldText(SettingsField.AI_MODEL))
         assertEquals("HEIGHT (CM)", form.fieldLabel(SettingsField.HEIGHT))
         assertEquals("TARGET WEIGHT (KG)", form.fieldLabel(SettingsField.TARGET_WEIGHT))
-        assertEquals("AI BASE URL", form.fieldLabel(SettingsField.AI_BASE_URL))
+        assertEquals("VLM BASE URL", form.fieldLabel(SettingsField.AI_BASE_URL))
         assertFalse(form.fieldIsNumeric(SettingsField.BIRTH_DATE))
         assertFalse(form.fieldIsNumeric(SettingsField.TARGET_DATE))
         assertFalse(form.fieldIsNumeric(SettingsField.AI_BASE_URL))
@@ -111,11 +111,13 @@ class SettingsFormTest {
             .toggleHealth()
             .setBasis(GoalBasis.DATE)
             .setMode(FastMode.CLASSIC)
+            .setCalorieRounding(false)
         assertEquals(Sex.FEMALE, form.draft.profile.sex)
         assertEquals(ActivityLevel.ACTIVE, form.draft.profile.activity)
         assertTrue(form.draft.profile.healthConnect)
         assertEquals(GoalBasis.DATE, form.draft.goal.basis)
         assertEquals(FastMode.CLASSIC, form.draft.mode)
+        assertFalse(form.draft.roundCaloriesUp)
     }
 
     @Test
@@ -153,6 +155,7 @@ class SettingsFormTest {
             .setBasis(GoalBasis.DATE)
             .setFastPreset(18)
             .setUnits(Units.IMPERIAL)
+            .setCalorieRounding(false)
         result = form.submit(now)
         val out = assertNotNull(result.settings)
         assertEquals("", result.form.error)
@@ -162,6 +165,7 @@ class SettingsFormTest {
         assertEquals(FastMode.CLASSIC, out.mode)
         assertEquals(GoalBasis.DATE, out.goal.basis)
         assertEquals(Units.IMPERIAL, out.units)
+        assertFalse(out.roundCaloriesUp)
         assertEquals(18 * 60, out.fast.targetMin)
         assertEquals(175.0, out.profile.heightCm, 0.05)
         assertEquals(75.0, out.goal.targetWeightKg, 0.05)
@@ -177,6 +181,7 @@ class SettingsFormTest {
         assertEquals(Sex.FEMALE, settings.profile.sex)
         assertEquals(18 * 60, settings.fast.targetMin)
         assertEquals(LocalDate.of(1992, 5, 6), settings.profile.birthDate)
+        assertFalse(settings.roundCaloriesUp)
         store.close()
     }
 
@@ -188,7 +193,7 @@ class SettingsFormTest {
             form.fieldText(SettingsField.AI_BASE_URL),
         )
         assertEquals("gpt-4o-mini", form.fieldText(SettingsField.AI_MODEL))
-        assertEquals("AI BASE URL", form.fieldLabel(SettingsField.AI_BASE_URL))
+        assertEquals("VLM BASE URL", form.fieldLabel(SettingsField.AI_BASE_URL))
         assertFalse(form.fieldIsNumeric(SettingsField.AI_BASE_URL))
 
         form = form.clearAndType(SettingsField.AI_BASE_URL, "http://localhost:11434/v1")

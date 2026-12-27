@@ -23,6 +23,7 @@ import dev.kityr.homeostasis.domain.format.fmtSignedKcal
 import dev.kityr.homeostasis.domain.format.fmtSpan
 import dev.kityr.homeostasis.domain.format.fmtTimeOfDay
 import dev.kityr.homeostasis.domain.format.fmtWeight
+import dev.kityr.homeostasis.domain.format.roundKcalUpTo100
 import dev.kityr.homeostasis.domain.goal.deriveDate
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastMode
@@ -205,6 +206,20 @@ fun viewFast(
     )
 }
 
+fun dailyIntakeTotals(meals: List<Meal>, roundUp: Boolean): List<DayIntake> {
+    val totals = LinkedHashMap<LocalDate, Double>()
+    for (meal in meals) {
+        val date = meal.at.localDate
+        val kcal = meal.kcal.toDouble()
+        totals[date] = (totals[date] ?: 0.0) + if (kcal > 0.0) kcal else 0.0
+    }
+    return totals.entries
+        .sortedBy { it.key.dayNumber }
+        .map { (date, raw) ->
+            DayIntake(date, if (roundUp) roundKcalUpTo100(raw) else raw)
+        }
+}
+
 private fun trendWeightKg(
     trend: Trend,
     weights: List<WeightEntry>,
@@ -255,10 +270,8 @@ fun viewCaloriesWithHealth(
         else -> null
     }
 
-    val intakes = meals.map { DayIntake(it.at.localDate, it.kcal.toDouble()) }
-    val todayIntake = meals
-        .filter { it.at.localDate == today }
-        .sumOf { it.kcal.toDouble() }
+    val intakes = dailyIntakeTotals(meals, settings.roundCaloriesUp)
+    val todayIntake = intakes.firstOrNull { it.date == today }?.intakeKcal ?: 0.0
 
     val tracker = if (hasWeekBudget) {
         weeklyTrackerForWeek(weekBudget!!.weekStart!!, weekBudget.dailyBudgetKcal, today, intakes)

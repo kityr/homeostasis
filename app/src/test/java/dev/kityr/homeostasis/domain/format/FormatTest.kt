@@ -41,6 +41,16 @@ class FormatTest {
     }
 
     @Test
+    fun roundKcalUpTo100Boundaries() {
+        assertEquals(0.0, roundKcalUpTo100(0.0), 1e-9)
+        assertEquals(0.0, roundKcalUpTo100(-5.0), 1e-9)
+        assertEquals(100.0, roundKcalUpTo100(1.0), 1e-9)
+        assertEquals(100.0, roundKcalUpTo100(100.0), 1e-9)
+        assertEquals(200.0, roundKcalUpTo100(101.0), 1e-9)
+        assertEquals(1500.0, roundKcalUpTo100(1482.0), 1e-9)
+    }
+
+    @Test
     fun weightAndRate() {
         assertEquals("72.5", fmtWeight(72.46, Units.METRIC))
         assertEquals("154.3", fmtWeight(70.0, Units.IMPERIAL))

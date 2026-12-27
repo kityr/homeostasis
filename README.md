@@ -13,10 +13,10 @@ and [`ROADMAP.md`](ROADMAP.md).
 
 - **Initial app complete** — Kotlin + Jetpack Compose UI with the custom TUI
   design system, SQLite store, JSON backup + Zero import/export (ZipCrypto),
-  Health Connect, SAF, AI/VLM HTTP/image flows, all screens and sheets, Lora +
-  JetBrains Mono typography, adaptive launcher icon, and a dark splash/launch
-  theme.
-- **Tests:** 172 JVM unit tests green; 37 instrumented tests green on Pixel 7
+  Health Connect, SAF, VLM Analysis HTTP/image flows, all screens and sheets,
+  Lora + JetBrains Mono typography, adaptive launcher icon, and a dark
+  splash/launch theme.
+- **Tests:** 179 JVM unit tests green; 38 instrumented tests green on Pixel 7
   (including 9 golden screenshot comparisons); lint, debug, and minified
   release builds green.
 - **Cutover:** release APK installed over the previous app on Pixel 7; device

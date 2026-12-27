@@ -32,6 +32,7 @@ import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.domain.view.VIEW_CHART_HEIGHT
 import dev.kityr.homeostasis.domain.view.VIEW_CHART_WIDTH
 import dev.kityr.homeostasis.domain.view.VIEW_MAX_CHART_POINTS
+import dev.kityr.homeostasis.domain.view.dailyIntakeTotals
 import dev.kityr.homeostasis.domain.view.viewCaloriesWithHealth
 import java.util.Locale
 
@@ -330,20 +331,13 @@ private fun computeIntakeStats(
     } else {
         val weekStart = today.isoWeekStart()
         val base = weeklyTrackerForWeek(weekStart, 0.0, today, emptyList())
-        val dayIntakes = DoubleArray(7)
-        for (meal in meals) {
-            val date = meal.at.localDate
-            if (date < weekStart || date > weekStart.addDays(6)) continue
-            val index = date.daysSince(weekStart)
-            if (index !in 0..6) continue
-            val kcal = meal.kcal.toDouble()
-            if (kcal > 0.0) dayIntakes[index] += kcal
-        }
-        val days = base.days.mapIndexed { index, day ->
-            val intake = dayIntakes[index]
+        val daily = dailyIntakeTotals(meals, settings.roundCaloriesUp)
+            .associateBy { it.date }
+        val days = base.days.map { day ->
+            val intake = daily[day.date]?.intakeKcal ?: 0.0
             day.copy(intakeKcal = intake, deltaKcal = intake - day.budgetKcal)
         }
-        val total = dayIntakes.sum()
+        val total = days.sumOf { it.intakeKcal }
         tracker = base.copy(
             weekIntakeKcal = total,
             remainingKcal = -total,

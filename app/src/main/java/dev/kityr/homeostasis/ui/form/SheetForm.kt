@@ -63,8 +63,7 @@ object EditWeightField {
 
 object AiEstimateField {
     const val DESCRIPTION = 0
-    const val IMAGE_PATH = 1
-    const val COUNT = 2
+    const val COUNT = 1
 }
 
 object EditFastField {
@@ -98,6 +97,7 @@ data class SheetForm(
     val editMeal: Meal? = null,
     val editWeight: WeightEntry? = null,
     val editFast: Fast? = null,
+    val attachmentName: String = "",
 ) {
     val fieldCount: Int
         get() = when (kind) {
@@ -167,7 +167,6 @@ data class SheetForm(
         }
         SheetKind.AI_ESTIMATE -> when (index) {
             AiEstimateField.DESCRIPTION -> "DESCRIBE THE MEAL"
-            AiEstimateField.IMAGE_PATH -> "IMAGE PATH (OPTIONAL)"
             else -> ""
         }
         SheetKind.NONE -> ""
@@ -209,7 +208,6 @@ data class SheetForm(
         }
         SheetKind.AI_ESTIMATE -> when (index) {
             AiEstimateField.DESCRIPTION -> "chicken salad and coffee"
-            AiEstimateField.IMAGE_PATH -> "/path/to/photo.jpg"
             else -> ""
         }
         SheetKind.NONE -> ""
@@ -222,7 +220,7 @@ data class SheetForm(
             SheetKind.EDIT_MEAL -> if (recordId > 0) "EDIT MEAL" else "ADD MEAL"
             SheetKind.EDIT_WEIGHT -> if (recordId > 0) "EDIT WEIGH-IN" else "ADD WEIGH-IN"
             SheetKind.EDIT_FAST -> if (recordId > 0) "EDIT FAST" else "ADD FAST"
-            SheetKind.AI_ESTIMATE -> "AI ESTIMATE"
+            SheetKind.AI_ESTIMATE -> "VLM ANALYSIS"
             SheetKind.NONE -> ""
         }
 

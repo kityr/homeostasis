@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1 complete** |
-| Unit tests | **176 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M8 complete; R1–R2 complete** |
+| Unit tests | **179 green** (`testDebugUnitTest`)
 | Build | debug 15 MB / minified release 1.8 MB APKs successful |
 | Lint | `:app:lintDebug` green (pre-existing version warnings only) |
-| UI tests | **37 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
+| UI tests | **38 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-27 |
+| Last verified | 2026-12-27 (R2: 179 JVM, 38 instrumented/goldens) |
 
 ## Milestones
 
@@ -237,10 +237,31 @@ specified in `SPEC.md`.
   (`connectedDebugAndroidTest`, including all 9 goldens); debug assemble/lint
   re-verified.
 
+### R2 — Quick UX and wording polish (complete)
+- Renamed user-facing AI copy to VLM Analysis (meal sheet button/title, error
+  copy, settings card/field labels, SPEC, tests); internal JSON keys and
+  `MealSource.AI` wire value unchanged.
+- Removed the typed image-path field from the VLM sheet; image attachment is
+  picker-only with selected filename + change-image action, and text-only
+  analysis still works.
+- Settings reorganized: Profile top, then Health, Goal, Units, Calories,
+  Fasting, VLM Analysis, Data bottom; cancel/save moved into a pinned bottom
+  action bar that stays above the keyboard.
+- Added `roundCaloriesUp` setting (`round_calories_up`, default on) and a
+  Calories compartment with exact / round up 100 chips. When enabled, per-day
+  intake totals round up to the next 100 kcal for dashboard, weekly tracker,
+  balance, and stats; stored meal kcal and budgets stay exact. Added pure
+  `roundKcalUpTo100` boundary tests and view/stats rounding tests.
+- App version bumped to `0.3.0` (`20000300`); settings JSON version remains 1
+  (additive field, legacy docs default rounding on).
+- Refreshed 6 affected goldens on Pixel 7; added rounding toggle UI test.
+- Tests: 179 JVM unit tests green; 38 instrumented tests green on Pixel 7
+  (incl. 9 goldens); lint (0 errors, 15 pre-existing warnings) and
+  assembleDebug green.
+
 ## Next up
 
-R2 — quick UX and wording polish in `ROADMAP.md` (VLM naming, image-path
-removal, settings compartments, floating save, calorie rounding). Cutover tag
+R3 — feature toggles, onboarding, and reset in `ROADMAP.md`. Cutover tag
 records the M8 state; see `MIGRATION.md` for signing and device notes.
 
 ## Known caveats / deferred
@@ -260,6 +281,8 @@ records the M8 state; see `MIGRATION.md` for signing and device notes.
   surfaces explicit error/status strings.
 - Store unit tests use `sqlite-jdbc` as a test-only dependency; device SQLite
   is exercised by the instrumented UI/platform tests and release smoke checks.
+- Calorie rounding applies to derived daily/weekly intake values only; meal
+  records, budgets, and backup/export payloads remain exact.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as
   fallback repositories in `settings.gradle.kts`.
 - The C reference lives at `../homeostasis_sdl3` (commit `934f393`).

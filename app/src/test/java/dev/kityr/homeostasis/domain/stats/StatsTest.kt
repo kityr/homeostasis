@@ -112,6 +112,34 @@ class StatsTest {
     }
 
     @Test
+    fun intakeWithoutBudgetHonorsCalorieRounding() {
+        val settings = statsSettings().copy(
+            weekBudget = statsSettings().weekBudget.copy(present = false),
+            roundCaloriesUp = true,
+        )
+        val now = stts(2026, 3, 4, 12, 0)
+        val meals = listOf(
+            Meal.manual(stts(2026, 3, 2, 12, 0), 410),
+            Meal.manual(stts(2026, 3, 2, 13, 0), 101),
+        )
+        val stats = statsCompute(settings, meals, emptyList(), emptyList(), now)
+        val tracker = assertNotNull(stats.intake.tracker)
+        assertEquals(600.0, stats.intake.weekIntakeKcal, 1e-6)
+        assertEquals(600.0, tracker.days[0].intakeKcal, 1e-6)
+        assertEquals("600 kcal this week", stats.intake.weekTotal)
+
+        val exact = statsCompute(
+            settings.copy(roundCaloriesUp = false),
+            meals,
+            emptyList(),
+            emptyList(),
+            now,
+        )
+        assertEquals(511.0, exact.intake.weekIntakeKcal, 1e-6)
+        assertEquals("511 kcal this week", exact.intake.weekTotal)
+    }
+
+    @Test
     fun fastsAverageLongestAdherence() {
         val settings = statsSettings()
         val now = stts(2026, 3, 4, 20, 0)

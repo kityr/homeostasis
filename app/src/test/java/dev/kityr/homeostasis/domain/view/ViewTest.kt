@@ -147,6 +147,39 @@ class ViewTest {
     }
 
     @Test
+    fun calorieRoundingCanBeEnabledOrDisabled() {
+        val now = ts(2026, 3, 4, 12, 0)
+        val weights = listOf(
+            WeightEntry(1, ts(2026, 2, 20, 8, 0), 80.0),
+            WeightEntry(2, ts(2026, 3, 3, 8, 0), 79.6),
+        )
+        val meals = listOf(
+            Meal.manual(ts(2026, 3, 4, 8, 0), 410),
+            Meal.manual(ts(2026, 3, 4, 11, 0), 101),
+        )
+        val rounded = viewCalories(
+            sampleSettings(FastMode.MEAL_LOG).copy(roundCaloriesUp = true),
+            meals,
+            weights,
+            now,
+        )
+        assertEquals("600", rounded.todayIntake)
+        assertEquals(600.0, rounded.todayIntakeKcal, 1e-6)
+        assertEquals(600.0, rounded.tracker!!.weekIntakeKcal, 1e-6)
+        assertEquals(600.0, rounded.tracker!!.days[2].intakeKcal, 1e-6)
+
+        val exact = viewCalories(
+            sampleSettings(FastMode.MEAL_LOG).copy(roundCaloriesUp = false),
+            meals,
+            weights,
+            now,
+        )
+        assertEquals("511", exact.todayIntake)
+        assertEquals(511.0, exact.todayIntakeKcal, 1e-6)
+        assertEquals(511.0, exact.tracker!!.weekIntakeKcal, 1e-6)
+    }
+
+    @Test
     fun caloriesKeepsLockedWeekBudget() {
         val now = ts(2026, 3, 4, 12, 0)
         val weights = listOf(

@@ -1,5 +1,6 @@
 package dev.kityr.homeostasis.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.kityr.homeostasis.domain.energy.BMI_PRESET_HIGH
@@ -70,52 +73,31 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
         Column(
             modifier = Modifier
                 .widthIn(max = HomeostasisDimens.maxContentWidth)
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(
-                    start = HomeostasisDimens.pagePad,
-                    end = HomeostasisDimens.pagePad,
-                    top = HomeostasisDimens.topPad,
-                    bottom = HomeostasisDimens.bottomPad,
-                ),
-            verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+                .fillMaxSize(),
         ) {
-            Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
-
-            DataCard(form, mainState, requesters)
-            ProfileCard(form, mainState, requesters)
-            HealthCard(form, mainState)
-            GoalCard(form, mainState, requesters)
-            UnitsCard(form, mainState)
-            FastingCard(form, mainState, requesters)
-            AiCard(form, mainState, requesters)
-
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = HomeostasisDimens.cardPad),
+                    .verticalScroll(scroll)
+                    .padding(
+                        start = HomeostasisDimens.pagePad,
+                        end = HomeostasisDimens.pagePad,
+                        top = HomeostasisDimens.topPad,
+                        bottom = HomeostasisDimens.bottomPad,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
             ) {
-                TuiErrorLine(form.error, Modifier.testTag("settings-error"))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
-                ) {
-                    TuiButton(
-                        label = "cancel",
-                        primary = false,
-                        onClick = mainState::cancelSettings,
-                        modifier = Modifier.weight(1f),
-                        testTag = "settings-cancel",
-                    )
-                    TuiButton(
-                        label = "save settings",
-                        primary = true,
-                        onClick = { mainState.submitSettings() },
-                        modifier = Modifier.weight(1f),
-                        testTag = "settings-save",
-                    )
-                }
+                Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
+
+                ProfileCard(form, mainState, requesters)
+                HealthCard(form, mainState)
+                GoalCard(form, mainState, requesters)
+                UnitsCard(form, mainState)
+                CaloriesCard(form, mainState)
+                FastingCard(form, mainState, requesters)
+                VlmCard(form, mainState, requesters)
+                DataCard(form, mainState, requesters)
                 Text(
                     "version ${BuildConfig.VERSION_NAME}",
                     style = DetailStyle,
@@ -123,6 +105,52 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
                     modifier = Modifier.testTag("settings-version"),
                 )
             }
+            SettingsActionBar(form, mainState)
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionBar(form: SettingsForm, mainState: MainState) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(HomeostasisColors.background)
+            .drawBehind {
+                drawLine(
+                    color = HomeostasisColors.border,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = HomeostasisDimens.borderWidth.toPx(),
+                )
+            }
+            .padding(
+                start = HomeostasisDimens.pagePad,
+                end = HomeostasisDimens.pagePad,
+                top = 10.dp,
+                bottom = 10.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TuiErrorLine(form.error, Modifier.testTag("settings-error"))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+        ) {
+            TuiButton(
+                label = "cancel",
+                primary = false,
+                onClick = mainState::cancelSettings,
+                modifier = Modifier.weight(1f),
+                testTag = "settings-cancel",
+            )
+            TuiButton(
+                label = "save settings",
+                primary = true,
+                onClick = { mainState.submitSettings() },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-save",
+            )
         }
     }
 }
@@ -435,6 +463,38 @@ private fun UnitsCard(form: SettingsForm, mainState: MainState) {
 }
 
 @Composable
+private fun CaloriesCard(form: SettingsForm, mainState: MainState) {
+    TuiCard(label = "CALORIES") {
+        ChipSection("ROUNDING") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TuiChip(
+                    label = "exact",
+                    selected = !form.draft.roundCaloriesUp,
+                    onClick = { mainState.settingsSetCalorieRounding(false) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-rounding-exact",
+                )
+                TuiChip(
+                    label = "round up 100",
+                    selected = form.draft.roundCaloriesUp,
+                    onClick = { mainState.settingsSetCalorieRounding(true) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-rounding-up-100",
+                )
+            }
+        }
+        Text(
+            "rounds daily intake up to the next 100 kcal",
+            style = DetailStyle,
+            color = HomeostasisColors.muted,
+        )
+    }
+}
+
+@Composable
 private fun FastingCard(
     form: SettingsForm,
     mainState: MainState,
@@ -511,12 +571,12 @@ private fun FastPresetChip(
 }
 
 @Composable
-private fun AiCard(
+private fun VlmCard(
     form: SettingsForm,
     mainState: MainState,
     requesters: List<BringIntoViewRequester>,
 ) {
-    TuiCard(label = "AI") {
+    TuiCard(label = "VLM ANALYSIS") {
         SettingsFieldRow(form, SettingsField.AI_BASE_URL, mainState, requesters)
         SettingsFieldRow(form, SettingsField.AI_API_KEY, mainState, requesters)
         SettingsFieldRow(form, SettingsField.AI_MODEL, mainState, requesters)

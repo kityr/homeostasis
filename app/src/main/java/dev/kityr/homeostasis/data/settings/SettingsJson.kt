@@ -76,6 +76,7 @@ fun settingsJsonObject(settings: Settings): JsonObject = buildJsonObject {
         )
         put("mode", modeString(settings.mode))
         put("units", unitsString(settings.units))
+        put("round_calories_up", settings.roundCaloriesUp)
         put(
             "fast",
             buildJsonObject {
@@ -216,6 +217,10 @@ fun settingsFromJson(text: String?): Settings? {
     }
     getString(root, "units")?.let {
         s = s.copy(units = if (it == "imperial") Units.IMPERIAL else Units.METRIC)
+    }
+
+    getBool(root, "round_calories_up")?.let {
+        s = s.copy(roundCaloriesUp = it)
     }
 
     val fast = root["fast"] as? JsonObject
