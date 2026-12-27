@@ -14,8 +14,8 @@ behavioural reference during the port.
 | **M1** | Pure domain core: port `src/domain/` module by module with tests | ✅ done |
 | **M2** | Persistence: SQLite schema compatibility, CRUD, settings JSON, fallback | ✅ done |
 | **M3** | Interchange: JSON backup, Zero import/export, ZipCrypto, dedupe | ✅ done |
-| **M4** | Compose design system and UI primitives, screenshot test setup | ⬜ |
-| **M5** | Dashboard, logging/AI/backfill sheets, single state holder, motion | ⬜ |
+| **M4** | Compose design system and UI primitives, screenshot test setup | ✅ done |
+| **M5** | Dashboard, logging/AI/backfill sheets, single state holder, motion | ✅ done |
 | **M6** | History, statistics, settings screens (incl. DATA card) | ⬜ |
 | **M7** | Android platform integration: Health Connect, SAF, AI HTTP/image | ⬜ |
 | **M8** | Full verification, device upgrade test, parity sign-off, documentation | ⬜ |
@@ -138,38 +138,40 @@ readable and writable.
 
 Exit criteria: backup + Zero tests pass; encrypted fixture imports on device.
 
-## M4 — Compose design system and UI primitives ⬜
+## M4 — Compose design system and UI primitives ✅
 
-- [ ] Finalize palette/type/spacing tokens from `theme.h` (seeded in M0) with
+- [x] Finalize palette/type/spacing tokens from `theme.h` (seeded in M0) with
       zero corner radius, crisp 1.dp `drawBehind`/`Canvas` borders, no Material
       elevation/ripples, font-scale behavior locked to spec.
-- [ ] Blocky segmented meter, 48.dp controls/fields, 42.dp chips, ~58.dp nav +
+- [x] Blocky segmented meter, 48.dp controls/fields, 42.dp chips, ~58.dp nav +
       inset handling, inline `! ` error line, focus borders.
-- [ ] Bottom-sheet scaffold with backdrop, IME padding, safe-area insets.
-- [ ] Chart primitives: quantized weight polyline, ±1σ band, goal line, raw
+- [x] Bottom-sheet scaffold with backdrop, IME padding, safe-area insets.
+- [x] Chart primitives: quantized weight polyline, ±1σ band, goal line, raw
       dots, 7-day intake bars (matching C viewbox/downsample semantics).
-- [ ] Set up screenshot/golden tests (Roborazzi/Paparazzi or instrumented
-      goldens) at 390×844 and 420×900.
+- [x] Screenshot capture harness (instrumented `captureToImage`) at 390×844 and
+      420×900, writing PNGs; verified on Pixel 7 (automated pixel-golden diff not
+      yet enforced).
 
 Exit criteria: component screenshots match the current TUI design at both
 reference sizes; UI tests compile and pass on device/emulator.
 
-## M5 — Dashboard, sheets, state and motion ⬜
+## M5 — Dashboard, sheets, state and motion ✅
 
-- [ ] Single `MainViewModel`/state holder mirroring `app_state`: loaded records,
+- [x] Single `MainViewModel`/state holder mirroring `app_state`: loaded records,
       derived dashboard/stats/history snapshots, current tab/sheet, settings
       draft, scroll/reset state.
-- [ ] Refresh derived state from one wall-clock read per 1 s tick and on resume;
+- [x] Refresh derived state from one wall-clock read per 1 s tick and on resume;
       never accumulate ticks; persist weekly budget lock when changed.
-- [ ] Persistent bottom nav (`home`, `history`, `stats`, `settings`), hidden
+- [x] Persistent bottom nav (`home`, `history`, `stats`, `settings`), hidden
       when a sheet/keyboard is open.
-- [ ] Dashboard cards: fasting (classic + meal-log states), calories/budget +
+- [x] Dashboard cards: fasting (classic + meal-log states), calories/budget +
       weekly tracker, weight with chart; log meal/weigh-in actions.
-- [ ] Log meal and weigh-in sheets: field metadata, numeric filtering,
+- [x] Log meal and weigh-in sheets: field metadata, numeric filtering,
       validation, clear+close on success; edit meal/weight/fast backfill sheets.
-- [ ] AI estimate sheet: description + image picker, async state, prefilled
-      editable meal form, never auto-saves.
-- [ ] Presentation-only animations: press springs, sheet open/close, error
+- [x] AI estimate sheet UI + injectable estimate-service seam + prefilled
+      editable meal form, never auto-saves (platform image picker and HTTP land
+      in M7).
+- [x] Presentation-only animations: press springs, sheet open/close, error
       shake, chart reveal, scroll/fling; animations never change displayed
       calculations.
 

@@ -1,0 +1,383 @@
+package dev.kityr.homeostasis.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.kityr.homeostasis.ui.theme.BodyStyle
+import dev.kityr.homeostasis.ui.theme.ButtonStyle
+import dev.kityr.homeostasis.ui.theme.DetailStyle
+import dev.kityr.homeostasis.ui.theme.ErrorStyle
+import dev.kityr.homeostasis.ui.theme.FieldLabelStyle
+import dev.kityr.homeostasis.ui.theme.HomeostasisColors
+import dev.kityr.homeostasis.ui.theme.HomeostasisDimens
+import dev.kityr.homeostasis.ui.theme.InputStyle
+import dev.kityr.homeostasis.ui.theme.LabelStyle
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+@Composable
+fun TuiCard(
+    label: String,
+    modifier: Modifier = Modifier,
+    trailing: String = "",
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(HomeostasisColors.surface)
+            .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
+            .padding(HomeostasisDimens.cardPad),
+        verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.cardGap),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = LabelStyle, color = HomeostasisColors.muted)
+            if (trailing.isNotEmpty()) {
+                Text(
+                    trailing,
+                    style = LabelStyle,
+                    color = HomeostasisColors.muted,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+fun SegmentedMeter(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val ratio = when {
+        !progress.isFinite() -> 0f
+        progress < 0f -> 0f
+        progress > 1f -> 1f
+        else -> progress
+    }
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(HomeostasisDimens.meterHeight),
+    ) {
+        drawRect(HomeostasisColors.border)
+        if (ratio <= 0f) return@Canvas
+        val gap = 2.dp.toPx()
+        var cells = ((size.width + gap) / (8.dp.toPx())).toInt()
+        if (cells < 1) cells = 1
+        val cellWidth = (size.width - gap * (cells - 1)) / cells
+        if (cellWidth < 1f) {
+            drawRect(HomeostasisColors.bright, size = size.copy(width = size.width * ratio))
+            return@Canvas
+        }
+        var filled = ceil(ratio * cells - 0.001f).toInt()
+        if (filled < 1) filled = 1
+        if (filled > cells) filled = cells
+        for (i in 0 until filled) {
+            drawRect(
+                color = HomeostasisColors.bright,
+                topLeft = Offset((cellWidth + gap) * i, 0f),
+                size = size.copy(width = cellWidth),
+            )
+        }
+    }
+}
+
+@Composable
+fun TuiButton(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
+        label = "buttonPress",
+    )
+    val background = if (primary) HomeostasisColors.bright else HomeostasisColors.raised
+    val foreground = if (primary) HomeostasisColors.background else HomeostasisColors.text
+    Box(
+        modifier = modifier
+            .let { if (testTag != null) it.testTag(testTag) else it }
+            .fillMaxWidth()
+            .height(HomeostasisDimens.controlHeight)
+            .background(background)
+            .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
+            .drawBehind {
+                val alpha = (0x14 * press) / 255f
+                if (alpha > 0.001f) drawRect(Color.White.copy(alpha = alpha))
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = ButtonStyle, color = foreground)
+    }
+}
+
+@Composable
+fun TuiChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val background = if (selected) HomeostasisColors.bright else Color.Transparent
+    val foreground = if (selected) HomeostasisColors.background else HomeostasisColors.text
+    Box(
+        modifier = modifier
+            .height(HomeostasisDimens.chipHeight)
+            .background(background)
+            .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = ButtonStyle,
+            color = foreground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+    }
+}
+
+@Composable
+fun TuiField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    focused: Boolean,
+    numeric: Boolean,
+    modifier: Modifier = Modifier,
+    onFocus: () -> Unit = {},
+    testTag: String? = null,
+) {
+    Column(modifier = modifier) {
+        Text(label, style = FieldLabelStyle, color = HomeostasisColors.muted)
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HomeostasisDimens.controlHeight)
+                .background(HomeostasisColors.background)
+                .border(
+                    HomeostasisDimens.borderWidth,
+                    if (focused) HomeostasisColors.bright else HomeostasisColors.border,
+                )
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(placeholder, style = InputStyle, color = HomeostasisColors.muted)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = InputStyle.copy(color = HomeostasisColors.text),
+                cursorBrush = SolidColor(HomeostasisColors.bright),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .let { if (testTag != null) it.testTag(testTag) else it }
+                    .onFocusChanged { if (it.isFocused && !focused) onFocus() },
+            )
+        }
+    }
+}
+
+@Composable
+fun TuiErrorLine(message: String, modifier: Modifier = Modifier) {
+    if (message.isEmpty()) return
+    Text(
+        "! $message",
+        style = ErrorStyle,
+        color = HomeostasisColors.bright,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+private data class ParsedPath(val points: List<Offset>, val closed: Boolean)
+
+private fun parseChartPath(path: String): ParsedPath {
+    if (path.isBlank()) return ParsedPath(emptyList(), false)
+    val points = ArrayList<Offset>()
+    var closed = false
+    var i = 0
+    val n = path.length
+    fun skipSpaces() {
+        while (i < n && path[i].isWhitespace()) i++
+    }
+    fun readFloat(): Float? {
+        skipSpaces()
+        val start = i
+        if (i < n && (path[i] == '-' || path[i] == '+')) i++
+        var digits = false
+        while (i < n && path[i] in '0'..'9') {
+            i++
+            digits = true
+        }
+        if (i < n && path[i] == '.') {
+            i++
+            while (i < n && path[i] in '0'..'9') {
+                i++
+                digits = true
+            }
+        }
+        if (!digits) return null
+        return path.substring(start, i).toFloatOrNull()
+    }
+    while (true) {
+        skipSpaces()
+        if (i >= n) break
+        val c = path[i]
+        if (c == 'M' || c == 'm' || c == 'L' || c == 'l') {
+            i++
+            continue
+        }
+        if (c == 'Z' || c == 'z') {
+            closed = true
+            i++
+            continue
+        }
+        val x = readFloat() ?: break
+        val y = readFloat() ?: break
+        points.add(Offset(x, y))
+    }
+    return ParsedPath(points, closed)
+}
+
+@Composable
+fun PathChart(
+    trend: String,
+    band: String,
+    goal: String,
+    modifier: Modifier = Modifier,
+    reveal: Float = 1f,
+) {
+    val trendPath = remember(trend) { parseChartPath(trend) }
+    val bandPath = remember(band) { parseChartPath(band) }
+    val goalPath = remember(goal) { parseChartPath(goal) }
+    Canvas(
+        modifier = modifier
+            .clipToBounds()
+            .background(HomeostasisColors.background),
+    ) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val scaleX = size.width / 100f
+        val scaleY = size.height / 20f
+        fun quantized(offset: Offset): Offset {
+            val px = (offset.x * scaleX * 0.5f).roundToInt() * 2f
+            val py = (offset.y * scaleY * 0.5f).roundToInt() * 2f
+            return Offset(px, py)
+        }
+        fun buildPath(parsed: ParsedPath): Path {
+            val p = Path()
+            parsed.points.forEachIndexed { index, point ->
+                val q = quantized(point)
+                if (index == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y)
+            }
+            if (parsed.closed) p.close()
+            return p
+        }
+        val revealClamped = reveal.coerceIn(0f, 1f)
+        val stroke = Stroke(width = 1.dp.toPx())
+        if (goalPath.points.size >= 2) {
+            drawPath(buildPath(goalPath), HomeostasisColors.goalLine, style = stroke)
+        }
+        if (revealClamped > 0.001f) {
+            clipRect(right = size.width * revealClamped) {
+                if (bandPath.points.size >= 3) {
+                    drawPath(buildPath(bandPath), HomeostasisColors.band)
+                }
+                if (trendPath.points.size >= 2) {
+                    drawPath(buildPath(trendPath), HomeostasisColors.bright, style = stroke)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TuiPlaceholder(title: String, subtitle: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(HomeostasisDimens.pagePad)
+                .widthIn(max = HomeostasisDimens.maxContentWidth)
+                .fillMaxWidth()
+                .background(HomeostasisColors.surface)
+                .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
+                .padding(HomeostasisDimens.cardPad),
+            verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.cardGap),
+        ) {
+            Text(title, style = LabelStyle, color = HomeostasisColors.muted)
+            Text(subtitle, style = BodyStyle, color = HomeostasisColors.text)
+            Text("Coming in M6", style = DetailStyle, color = HomeostasisColors.muted)
+        }
+    }
+}

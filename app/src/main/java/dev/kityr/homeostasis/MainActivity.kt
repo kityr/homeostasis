@@ -6,7 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kityr.homeostasis.ui.HomeostasisApp
+import dev.kityr.homeostasis.ui.MainViewModel
 import dev.kityr.homeostasis.ui.theme.HomeostasisTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,8 +19,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
+            val vm: MainViewModel = viewModel()
             HomeostasisTheme {
-                HomeostasisApp()
+                HomeostasisApp(vm.mainState)
             }
         }
     }

@@ -18,9 +18,9 @@ status log. Update these documents on every architectural change.
   the visual language is the custom modern TUI: monochrome palette, JetBrains
   Mono, square corners, crisp 1 px borders, blocky segmented meters, no
   elevation/ripples, text glyphs only (no icon packs/emoji).
-- **Package / app id**: `dev.kityr.homeostasis` (no debug suffix, so debug
-  builds can upgrade over the C-built app; `versionCode` stays above the C
-  manifest's `20000000`).
+- **Package / app id**: release is `dev.kityr.homeostasis` with versionCode
+  above the C app's `20000000` for eventual upgrade; debug adds `.debug` so it
+  coexists with the C app installed on the Pixel 7 (whose signing key differs).
 - **SDK**: `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, build-tools
   37.0.0.
 - **Persistence**: `SqlDriver` abstraction over the existing
@@ -66,6 +66,12 @@ app/
       MainActivity.kt
       ui/                 Compose shell, screens, components, theme
         theme/            palette (Color.kt), dimens, typography, theme
+        components/       TuiCard, SegmentedMeter, TuiButton/Chip/Field, chart
+        form/             SheetForm (log/edit/backfill/AI form state)
+        state/            MainState (StateFlow state holder, refresh/lock/AI seam)
+        HomeostasisApp.kt root scaffold, dashboard, bottom nav
+        SheetOverlay.kt   backdrop + compact bottom-sheet renderer
+        MainViewModel.kt  Android ViewModel wiring store + 1 s ticker
       domain/
         time/             LocalDate, Timestamp, ISO weeks, parsing, Zone.kt (java.time)
         units/            kg/lb, cm/in conversions
@@ -93,7 +99,7 @@ app/
   src/test/
     java/                 JUnit domain/store/interchange tests (+ JdbcSqlDriver)
     resources/fixtures/   zero fixture zip (copied from C repo)
-  src/androidTest/        Compose UI tests
+  src/androidTest/        Compose UI tests + screenshot capture harness
 gradle/libs.versions.toml version catalog
 scripts/gradle-in-box.sh  run Gradle inside the homeostasis-box distrobox
 SPEC.md                   product/behaviour specification (source of truth)
@@ -162,6 +168,9 @@ Do not remove the mirrors while building on this machine.
 - **Compiler**: `./scripts/gradle-in-box.sh :app:compileDebugKotlin
   :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin`
 - **Tests**: `./scripts/gradle-in-box.sh testDebugUnitTest`
+- **Instrumented UI tests / screenshots** (Pixel 7 over adb):
+  `./scripts/gradle-in-box.sh :app:connectedDebugAndroidTest`;
+  `ScreenshotCaptureTest` writes PNGs under the app's `files/screenshots`.
 - **Android Lint (static check)**: `./scripts/gradle-in-box.sh :app:lintDebug`
   (treat errors as blocking; fix warnings introduced by your change).
 - **Build**: `./scripts/gradle-in-box.sh :app:assembleDebug`

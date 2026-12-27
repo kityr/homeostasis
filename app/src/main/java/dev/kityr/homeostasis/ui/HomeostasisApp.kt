@@ -1,7 +1,8 @@
 package dev.kityr.homeostasis.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -10,133 +11,288 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kityr.homeostasis.domain.format.EM_DASH
+import dev.kityr.homeostasis.ui.components.PathChart
+import dev.kityr.homeostasis.ui.components.SegmentedMeter
+import dev.kityr.homeostasis.ui.components.TuiButton
+import dev.kityr.homeostasis.ui.components.TuiCard
+import dev.kityr.homeostasis.ui.components.TuiPlaceholder
+import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.ScreenKind
+import dev.kityr.homeostasis.ui.state.UiState
+import dev.kityr.homeostasis.ui.theme.BodyStyle
+import dev.kityr.homeostasis.ui.theme.ButtonStyle
+import dev.kityr.homeostasis.ui.theme.ClockStyle
 import dev.kityr.homeostasis.ui.theme.DetailStyle
+import dev.kityr.homeostasis.ui.theme.FastBigStyle
 import dev.kityr.homeostasis.ui.theme.HomeostasisColors
 import dev.kityr.homeostasis.ui.theme.HomeostasisDimens
 import dev.kityr.homeostasis.ui.theme.LabelStyle
+import dev.kityr.homeostasis.ui.theme.MetricBigStyle
 import dev.kityr.homeostasis.ui.theme.WordmarkStyle
-
-enum class AppTab(val label: String) {
-    HOME("home"),
-    HISTORY("history"),
-    STATS("stats"),
-    SETTINGS("settings"),
-}
+import java.util.Locale
 
 @Composable
-fun HomeostasisApp() {
-    var tab by remember { mutableStateOf(AppTab.HOME) }
-    Column(
+fun HomeostasisApp(mainState: MainState) {
+    val state by mainState.state.collectAsStateWithLifecycle()
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) mainState.tick()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(HomeostasisColors.background)
-            .statusBarsPadding()
-            .imePadding(),
+            .imePadding()
+            .testTag("app-root"),
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            TabPlaceholder(tab)
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (state.screen) {
+                    ScreenKind.DASHBOARD -> DashboardScreen(state, mainState)
+                    ScreenKind.HISTORY -> TuiPlaceholder("HISTORY", "meals, weights and fasts")
+                    ScreenKind.STATS -> TuiPlaceholder("STATS", "weight, intake and fasts")
+                    ScreenKind.SETTINGS -> TuiPlaceholder("SETTINGS", "profile, goal and data")
+                }
+            }
+            if (state.sheet == null && !imeVisible) {
+                BottomNav(state.screen, onSelect = mainState::openScreen)
+            }
         }
-        BottomNav(tab, onSelect = { tab = it })
+        SheetOverlay(state.sheet, imeVisible, mainState)
     }
 }
 
 @Composable
-private fun TabPlaceholder(tab: AppTab) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(
-                horizontal = HomeostasisDimens.pagePad,
-                vertical = HomeostasisDimens.topPad,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun DashboardScreen(state: UiState, mainState: MainState) {
+    val fastView = state.fastView ?: return
+    val calories = state.caloriesView ?: return
+    val weight = state.weightView ?: return
+    val scroll = rememberScrollState()
+    val hasChart = weight.chart.band.isNotEmpty() || weight.chart.trend.isNotEmpty()
+    val reveal by animateFloatAsState(
+        targetValue = if (hasChart) 1f else 0f,
+        animationSpec = tween(durationMillis = 260),
+        label = "chartReveal",
+    )
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(modifier = Modifier.widthIn(max = HomeostasisDimens.maxContentWidth)) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = HomeostasisDimens.maxContentWidth)
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(
+                    start = HomeostasisDimens.pagePad,
+                    end = HomeostasisDimens.pagePad,
+                    top = HomeostasisDimens.topPad,
+                    bottom = HomeostasisDimens.bottomPad,
+                ),
+            verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("HOMEOSTASIS", style = WordmarkStyle, color = HomeostasisColors.bright)
-                Text("--:--", style = DetailStyle, color = HomeostasisColors.muted)
+                Text("homeostasis", style = WordmarkStyle, color = HomeostasisColors.bright)
+                Text(state.clock, style = ClockStyle, color = HomeostasisColors.muted)
             }
-            Spacer(Modifier.height(HomeostasisDimens.gap))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
-                    .background(HomeostasisColors.surface)
-                    .padding(HomeostasisDimens.cardPad)
-                    .testTag("screen-${tab.label}"),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.cardGap)) {
-                    Text(tab.label.uppercase(), style = LabelStyle, color = HomeostasisColors.muted)
+
+            TuiCard(label = "FASTING", trailing = fastView.trailing) {
+                Text(fastView.elapsed, style = FastBigStyle, color = HomeostasisColors.bright)
+                SegmentedMeter(progress = fastView.progress.toFloat())
+                Text(fastView.status, style = BodyStyle, color = HomeostasisColors.text)
+                Text(fastView.window, style = DetailStyle, color = HomeostasisColors.muted)
+            }
+
+            TuiCard(label = "CALORIES", trailing = calories.trailing) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        "Compose scaffold ready",
+                        calories.todayIntake,
+                        style = MetricBigStyle,
+                        color = HomeostasisColors.bright,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "/ ${calories.todayBudget} kcal today",
                         style = DetailStyle,
-                        color = HomeostasisColors.text,
+                        color = HomeostasisColors.muted,
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
+                SegmentedMeter(progress = calories.todayProgress.toFloat())
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("weekly tracker", style = DetailStyle, color = HomeostasisColors.muted)
+                    Text(calories.weekBalance, style = BodyStyle, color = HomeostasisColors.text)
+                }
+                SegmentedMeter(progress = calories.weekProgress.toFloat())
+                Text(calories.weekDetail, style = DetailStyle, color = HomeostasisColors.muted)
+                TuiButton(
+                    label = "+ log meal",
+                    primary = true,
+                    onClick = mainState::openLogMeal,
+                    testTag = "log-meal",
+                )
+            }
+
+            TuiCard(label = "WEIGHT", trailing = weight.trailing) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            weight.current,
+                            style = MetricBigStyle,
+                            color = HomeostasisColors.bright,
+                        )
+                        if (weight.current != EM_DASH) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                weight.trailing.lowercase(Locale.ROOT),
+                                style = DetailStyle,
+                                color = HomeostasisColors.muted,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        weight.goal,
+                        style = BodyStyle,
+                        color = HomeostasisColors.text,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                PathChart(
+                    trend = weight.chart.trend,
+                    band = weight.chart.band,
+                    goal = weight.chart.goal,
+                    reveal = reveal,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(5f)
+                        .testTag("weight-chart"),
+                )
+                Text(weight.detail, style = DetailStyle, color = HomeostasisColors.muted)
+                TuiButton(
+                    label = "+ log weigh-in",
+                    primary = false,
+                    onClick = mainState::openLogWeighIn,
+                    testTag = "log-weigh-in",
+                )
             }
         }
     }
 }
 
 @Composable
-private fun BottomNav(selected: AppTab, onSelect: (AppTab) -> Unit) {
+private fun BottomNav(selected: ScreenKind, onSelect: (ScreenKind) -> Unit) {
+    val tabs = listOf(
+        ScreenKind.DASHBOARD to "home",
+        ScreenKind.HISTORY to "history",
+        ScreenKind.STATS to "stats",
+        ScreenKind.SETTINGS to "settings",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(HomeostasisColors.surface)
-            .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
+            .drawBehind {
+                drawLine(
+                    color = HomeostasisColors.border,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = HomeostasisDimens.borderWidth.toPx(),
+                )
+            }
             .navigationBarsPadding()
             .height(HomeostasisDimens.navHeight),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppTab.entries.forEach { tab ->
-            val isSelected = tab == selected
+        tabs.forEachIndexed { index, (screen, label) ->
+            val active = screen == selected
             val interaction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxSize()
+                    .background(if (active) HomeostasisColors.bright else Color.Transparent)
+                    .drawBehind {
+                        if (index > 0) {
+                            drawLine(
+                                color = if (active) HomeostasisColors.bright
+                                else HomeostasisColors.border,
+                                start = Offset(0f, 0f),
+                                end = Offset(0f, size.height),
+                                strokeWidth = HomeostasisDimens.borderWidth.toPx(),
+                            )
+                        }
+                        if (active) {
+                            drawLine(
+                                color = HomeostasisColors.background,
+                                start = Offset(8.dp.toPx(), 4.dp.toPx()),
+                                end = Offset(size.width - 8.dp.toPx(), 4.dp.toPx()),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
+                    }
                     .clickable(
                         interactionSource = interaction,
                         indication = null,
-                    ) { onSelect(tab) }
-                    .testTag("nav-${tab.label}"),
+                    ) { onSelect(screen) }
+                    .testTag("nav-$label"),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = tab.label,
-                    style = if (isSelected) LabelStyle else DetailStyle,
-                    color = if (isSelected) HomeostasisColors.bright else HomeostasisColors.muted,
+                    label,
+                    style = if (active) ButtonStyle else DetailStyle,
+                    color = if (active) HomeostasisColors.background else HomeostasisColors.text,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )

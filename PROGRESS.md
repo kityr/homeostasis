@@ -7,11 +7,11 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M3 complete** |
-| Unit tests | **126 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M5 complete** |
+| Unit tests | **144 green** (`testDebugUnitTest`) |
 | Build | `:app:assembleDebug` successful — 14 MB debug APK |
 | Lint | `:app:lintDebug` green (warnings only) |
-| UI test compile | `:app:compileDebugAndroidTestKotlin` successful |
+| UI tests | **7 green on Pixel 7** (`connectedDebugAndroidTest`) |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
 | Last verified | 2026-12-27 |
 
@@ -23,8 +23,8 @@ specified in `SPEC.md`.
 | M1 | Pure domain core | ✅ done |
 | M2 | Store and persistence | ✅ done |
 | M3 | Interchange (backup + Zero) | ✅ done |
-| M4 | Compose design system + primitives | ⬜ |
-| M5 | Dashboard, sheets, state, motion | ⬜ |
+| M4 | Compose design system + primitives | ✅ done |
+| M5 | Dashboard, sheets, state, motion | ✅ done |
 | M6 | History, statistics, settings screens | ⬜ |
 | M7 | Android platform integration | ⬜ |
 | M8 | Verification and cutover | ⬜ |
@@ -98,11 +98,42 @@ specified in `SPEC.md`.
 - Real encrypted Zero fixture verified: 1054 fasts / 3 weights / 3 moods after
   password unlock; self-merge skips 1060 duplicates. 7 Zero tests green.
 
+### M4 — Compose design system and primitives (complete)
+- `ui.components` primitives: square bordered `TuiCard`, blocky `SegmentedMeter`
+  (8 dp cells, 2 dp gaps, ceil fill matching C), 48 dp `TuiButton` with press
+  spring, 42 dp `TuiChip`, labelled `TuiField` with bright focus border and
+  numeric keyboard, `! ` error line, and `PathChart` Canvas renderer for the
+  C viewbox paths (quantized 2 px coordinates, ±1σ band fill, goal line, trend,
+  reveal clipping).
+- Device screenshot capture harness (`ScreenshotCaptureTest`) captures
+  dashboard/sheet at 390×844 and 420×900 using `captureToImage`; Pixel 7 GUI
+  screenshots visually verified for dashboard, meal sheet, and compact sheet
+  above the numeric keyboard.
+
+### M5 — Dashboard, sheets, state and motion (complete)
+- `ui.form.SheetForm`: full Kotlin port of C `sheet_form` (log meal, log
+  weight, edit meal/weight/fast backfill, AI estimate; metadata, numeric/date/
+  time filtering, 200-codepoint description cap, backspace/focus, validation
+  errors, record construction). 8 JUnit tests.
+- `ui.state.MainState` + `MainViewModel`: single state holder with StateFlow
+  mirroring app state — loaded records, dashboard/history/stats snapshots,
+  screen/sheet state, 1 s wall-clock refresh on resume ticker, weekly budget
+  lock persistence, sheet submit/update/insert, AI estimate service seam with
+  offline default, AI prefill without auto-save. 10 JUnit tests.
+- Compose app: dashboard cards wired to view models, persistent bottom nav
+  (`home`/`history`/`stats`/`settings`) hidden when a sheet or keyboard is
+  open, bottom-sheet overlay with backdrop, compact IME layout, error shake,
+  press springs and chart reveal; placeholder tabs for M6 screens.
+- Instrumented Compose tests on Pixel 7: dashboard/nav render, meal sheet
+  validation + save, weigh-in save + week lock, cancel/navigation, AI offline
+  error, screenshot capture.
+
 ## Next up
 
-1. Start M4: finalize Compose design-system tokens/primitives (segmented meter,
-   controls, sheet scaffold, chart canvases) and screenshot/golden test setup.
-2. Then M5: dashboard, logging/AI/backfill sheets, single state holder, motion.
+1. Start M6: History (tabs/edit/delete/add/backfill), Statistics (charts/BMI/
+   intake/fast stats), Settings (profile/goal/units/fasting/AI/health/DATA
+   cards) replacing the M5 placeholder tabs.
+2. Then M7: Health Connect, SAF file dialogs, AI HTTP + image picker.
 
 ## Known caveats / deferred
 

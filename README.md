@@ -11,11 +11,14 @@ This repository replaces the earlier C / SDL3 implementation
 
 ## Current status
 
-- **M0–M3 complete** — Gradle/Compose scaffold, the full pure domain core
-  (106 domain tests, 126 total), SQLite store with exact C schema compatibility, and
-  JSON backup + Zero import/export (including ZipCrypto) ported and green.
-- **Next:** M4 Compose design system and UI primitives, then M5–M8 screens,
-  Android platform integration, and device verification.
+- **M0–M5 complete** — Gradle/Compose scaffold, full pure domain core, SQLite
+  store with exact C schema compatibility, JSON backup + Zero import/export
+  (ZipCrypto), Compose design-system primitives, dashboard, logging/backfill/AI
+  sheets, state holder, 1 s refresh + weekly lock, and motion.
+- **Tests:** 144 JVM unit tests green; 7 instrumented Compose tests green on
+  Pixel 7; lint and debug build green.
+- **Next:** M6 History/Statistics/Settings screens, then M7 Android platform
+  integration and M8 cutover verification.
 
 ## Build and test
 
