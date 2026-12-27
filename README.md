@@ -11,15 +11,17 @@ This repository replaces the earlier C / SDL3 implementation
 
 ## Current status
 
-- **M0–M6 complete** — Gradle/Compose scaffold, full pure domain core, SQLite
-  store with exact C schema compatibility, JSON backup + Zero import/export
-  (ZipCrypto), Compose design-system primitives, dashboard, logging/backfill/AI
-  sheets, state holder, 1 s refresh + weekly lock, motion, and the
-  History/Statistics/Settings screens (including DATA card form/state flows).
-- **Tests:** 156 JVM unit tests green; 19 instrumented Compose tests green on
-  Pixel 7; lint and debug build green.
-- **Next:** M7 Android platform integration (Health Connect, SAF, AI HTTP/image
-  picker), then M8 cutover verification.
+- **M0–M8 complete** — full Kotlin + Jetpack Compose port with exact SQLite
+  schema compatibility, JSON backup + Zero import/export (ZipCrypto), Health
+  Connect, SAF, AI HTTP/image flows, custom TUI design system, all screens and
+  sheets, Lora + JetBrains Mono typography, adaptive launcher icon, and a
+  dark splash/launch theme.
+- **Tests:** 172 JVM unit tests green; 37 instrumented tests green on Pixel 7
+  (including 9 golden screenshot comparisons); lint, debug, and minified
+  release builds green.
+- **Cutover:** release APK installed over the C-built app on Pixel 7; device
+  data flows and existing-C-shaped-DB migration verified. See
+  [`MIGRATION.md`](MIGRATION.md).
 
 ## Build and test
 
@@ -42,4 +44,6 @@ porting rules.
 - `PLAN.md` — milestoned migration plan with acceptance criteria
 - `PROGRESS.md` — living completion log
 - `scripts/gradle-in-box.sh` — Gradle wrapper run inside the build distrobox
-- `LICENSE`, `OFL.txt` — GPL-3.0 app license, JetBrains Mono font license
+- `LICENSE` — GPL-3.0 app license
+- `OFL.txt`, `OFL-Lora.txt` — JetBrains Mono and Lora (SIL OFL 1.1) licenses
+- `MIGRATION.md` — cutover, signing, and migration notes

@@ -7,11 +7,11 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M7 complete** |
-| Unit tests | **170 green** (`testDebugUnitTest`) |
-| Build | `:app:assembleDebug` successful — 14 MB debug APK |
-| Lint | `:app:lintDebug` green (warnings only) |
-| UI tests | **25 green on Pixel 7** (`connectedDebugAndroidTest`) |
+| Milestone | **M0–M8 complete** |
+| Unit tests | **172 green** (`testDebugUnitTest`) |
+| Build | debug 15 MB / minified release 1.8 MB APKs successful |
+| Lint | `:app:lintDebug` green (pre-existing version warnings only) |
+| UI tests | **37 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
 | Last verified | 2026-12-27 |
 
@@ -27,7 +27,7 @@ specified in `SPEC.md`.
 | M5 | Dashboard, sheets, state, motion | ✅ done |
 | M6 | History, statistics, settings screens | ✅ done |
 | M7 | Android platform integration | ✅ done |
-| M8 | Verification and cutover | ⬜ |
+| M8 | Verification and cutover | ✅ done |
 
 ## Completed detail
 
@@ -178,26 +178,63 @@ specified in `SPEC.md`.
   writes `homeostasis-backup.json`; lint clean (pre-existing version warnings
   only).
 
+### M8 — Verification and cutover (complete)
+- **C test parity:** 142 C test functions mapped to 172 JVM unit tests
+  (domain, store/DB migration, backup, Zero/ZipCrypto, settings/sheet forms,
+  health gating, AI parser/HTTP/image, main state). Added `PlatformSeamTest`
+  for the unavailable/offline default service seams. C `test_gesture` and
+  `test_anim` arena internals are superseded by Compose pointer/animation
+  handling and covered by the instrumented UI suite.
+- **Golden screenshots:** added `ScreenshotSupport`, `GoldenScreenshotTest`,
+  and 9 checked-in goldens (`app/src/androidTest/assets/goldens`): dashboard
+  390×844 and 420×900, history meals/fasts, stats, settings, meal/weigh-in/edit
+  sheets. Captures render at density 1 in exact reference pixel sizes and
+  compare with a 0.5% pixel tolerance; `ScreenshotCaptureTest` still writes
+  captures to the device for regeneration/inspection.
+- **Launch polish:** fixed the white launch flash with dark `windowBackground`
+  plus `values-v31` `windowSplashScreenBackground` and a white-on-dark Lora
+  splash mark; added a theme assertion to `PlatformIntegrationTest`. Verified
+  with a 15 fps screen recording of a cold start (no white frames; dark splash
+  then app).
+- **Icon + typography:** added the Lora Bold lowercase-`h` + dot icon
+  (adaptive v26/v33 with monochrome, legacy PNG mipmaps, exact glyph outline
+  from `Lora-Bold.ttf`), bundled `lora_bold.ttf` + `OFL-Lora.txt`, and applied
+  Lora Bold to screen titles/wordmark and static hero metrics while keeping
+  the live fast timer in JetBrains Mono.
+- **Release cutover checks on Pixel 7 (API 37):** built minified release
+  (`versionName 0.2.0`, `versionCode 20000001`), signed with the local debug
+  keystore matching the C APK, and installed with `adb install -r` over the
+  C-built `dev.kityr.homeostasis`. Verified release flows: log meal/weigh-in
+  with compact keyboard sheet, budget/week lock, history and stats, backup
+  export (SAF wrote JSON containing the new meal/weight), encrypted Zero import
+  via SAF (`1052 fasts, 3 weights, 3 moods added (2 duplicates skipped)`), Zero
+  export save, and Health Connect permission dialog open/cancel handling.
+  Existing C-shaped DB migration is covered by
+  `StoreTest.upgradesExistingCShapedDatabase`.
+- **Release artifact:** `app-release-unsigned.apk` (Gradle) and the locally
+  signed cutover APK; release minification validated on device.
+
 ## Next up
 
-1. Start M8: remaining C test parity, automated screenshot golden diffing,
-   device upgrade/cutover verification, and final docs/tag.
+No pending milestones. Cutover tag records the M8 state; see `MIGRATION.md`
+for signing and device notes.
 
 ## Known caveats / deferred
 
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
   on the Pixel 7; release keeps `dev.kityr.homeostasis` and versionCode
   `20000001` for the upgrade path.
-- Screenshot capture harness captures all main screens/sheets (no automated
-  pixel-golden diffing enforced yet).
-- Health/SAF/AI platform services are wired in the debug app; release
-  minification and the real-device upgrade path from the C APK remain M8.
+- Golden screenshots are bound to the Android font rasterizer/device class
+  (generated on Pixel 7 API 37); use the 0.5% tolerance or regenerate via
+  `ScreenshotCaptureTest` when the design changes.
+- Gradle release output is unsigned; the cutover device APK was locally signed
+  with the existing debug keystore so it upgrades the C-built test APK. No
+  production/release keystore is checked in.
 - AI real-network flows require a configured base URL/key; unit tests cover
   config/offline/HTTP errors via a fake OkHttp interceptor, and the device UI
   surfaces explicit error/status strings.
-- Store unit tests use `sqlite-jdbc` as a test-only dependency; device/emulator
-  SQLite is exercised when UI/platform wiring lands.
+- Store unit tests use `sqlite-jdbc` as a test-only dependency; device SQLite
+  is exercised by the instrumented UI/platform tests and release smoke checks.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as
   fallback repositories in `settings.gradle.kts`.
-- Release minification is configured but not yet validated with a release APK.
 - The C reference lives at `../homeostasis_sdl3` (commit `934f393`).

@@ -3,6 +3,7 @@ package dev.kityr.homeostasis
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.os.Build
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.kityr.homeostasis.platform.PlatformUi
@@ -28,6 +29,27 @@ import org.junit.Test
 
 class PlatformIntegrationTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun launchThemeUsesDarkBackgroundAndSplash() {
+        val theme = context.resources.newTheme()
+        theme.applyStyle(R.style.Theme_Homeostasis, true)
+        val expected = Color.rgb(0x0F, 0x0F, 0x0E)
+
+        val bgAttrs = theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowBackground))
+        val windowBackground = bgAttrs.getColor(0, 0)
+        bgAttrs.recycle()
+        assertEquals(expected, windowBackground)
+
+        if (Build.VERSION.SDK_INT >= 31) {
+            val splashAttrs = theme.obtainStyledAttributes(
+                intArrayOf(android.R.attr.windowSplashScreenBackground),
+            )
+            val splashBackground = splashAttrs.getColor(0, 0)
+            splashAttrs.recycle()
+            assertEquals(expected, splashBackground)
+        }
+    }
 
     @Test
     fun aiImageDownscalesAndEncodesJpegDataUrl() {

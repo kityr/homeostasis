@@ -16,8 +16,9 @@ status log. Update these documents on every architectural change.
   structs. No C/C++ or NDK code.
 - **UI**: Jetpack Compose + Material3 components used only as a foundation;
   the visual language is the custom modern TUI: monochrome palette, JetBrains
-  Mono, square corners, crisp 1 px borders, blocky segmented meters, no
-  elevation/ripples, text glyphs only (no icon packs/emoji).
+  Mono for chat/data and Lora Bold for screen titles and static hero metrics
+  (timer stays mono), square corners, crisp 1 px borders, blocky segmented
+  meters, no elevation/ripples, text glyphs only (no icon packs/emoji).
 - **Package / app id**: release is `dev.kityr.homeostasis` with versionCode
   above the C app's `20000000` for eventual upgrade; debug adds `.debug` so it
   coexists with the C app installed on the Pixel 7 (whose signing key differs).
@@ -44,7 +45,8 @@ status log. Update these documents on every architectural change.
   UI tests under `app/src/androidTest`; screenshot goldens to be added in M4.
 - **JSON/zip**: `kotlinx.serialization` for JSON; ZipCrypto + raw deflate must
   be ported explicitly for Zero archives (`java.util.zip` cannot decrypt them).
-- **License**: GPL-3.0-only (see `LICENSE`).
+- **License**: GPL-3.0-only (see `LICENSE`); bundled JetBrains Mono and Lora
+  are SIL OFL 1.1 (`OFL.txt`, `OFL-Lora.txt`).
 
 ## Dependency rule
 
@@ -97,17 +99,23 @@ app/
       platform/           Health Connect service, SAF/file + image gateways,
                           OkHttp AI transport/image scaling, PlatformUi bridge
     res/
-      font/               jetbrains_mono_regular.ttf, jetbrains_mono_bold.ttf
+      font/               jetbrains_mono_regular.ttf, jetbrains_mono_bold.ttf,
+                          lora_bold.ttf
+      drawable/           adaptive icon foreground, splash mark
+      mipmap-*            legacy launcher PNGs + adaptive icon XML (v26/v33)
       values/             strings, colors, base theme
+      values-v31/         dark splash-screen theme attributes
   src/test/
     java/                 JUnit domain/store/interchange tests (+ JdbcSqlDriver)
     resources/fixtures/   zero fixture zip (copied from C repo)
-  src/androidTest/        Compose UI tests + screenshot capture harness
+  src/androidTest/        Compose UI tests, screenshot capture harness,
+                          assets/goldens/ golden PNGs
 gradle/libs.versions.toml version catalog
 scripts/gradle-in-box.sh  run Gradle inside the homeostasis-box distrobox
 SPEC.md                   product/behaviour specification (source of truth)
 PLAN.md                   milestoned port plan and checklists
 PROGRESS.md               living status / completed detail
+MIGRATION.md              cutover, signing, and device migration notes
 ```
 
 ## Machine notes (this machine)
@@ -173,7 +181,9 @@ Do not remove the mirrors while building on this machine.
 - **Tests**: `./scripts/gradle-in-box.sh testDebugUnitTest`
 - **Instrumented UI tests / screenshots** (Pixel 7 over adb):
   `./scripts/gradle-in-box.sh :app:connectedDebugAndroidTest`;
-  `ScreenshotCaptureTest` writes PNGs under the app's `files/screenshots`.
+  `ScreenshotCaptureTest` writes PNGs under the app's `files/screenshots`,
+  `GoldenScreenshotTest` compares 9 captures against
+  `app/src/androidTest/assets/goldens` (0.5% pixel tolerance).
 - **Android Lint (static check)**: `./scripts/gradle-in-box.sh :app:lintDebug`
   (treat errors as blocking; fix warnings introduced by your change).
 - **Build**: `./scripts/gradle-in-box.sh :app:assembleDebug`
