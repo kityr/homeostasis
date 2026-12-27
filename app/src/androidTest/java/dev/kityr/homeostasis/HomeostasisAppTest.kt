@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.domain.model.Fast
@@ -27,6 +28,7 @@ import dev.kityr.homeostasis.ui.state.MainState
 import dev.kityr.homeostasis.ui.theme.HomeostasisTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -319,6 +321,29 @@ class HomeostasisAppTest {
         composeRule.onNodeWithText("backup restored:", substring = true).assertIsDisplayed()
         assertEquals(1, store.meals().items.size)
         assertEquals(1, state.state.value.meals.size)
+    }
+
+    @Test
+    fun systemBackClosesSheetThenReturnsToDashboard() {
+        val state = newState()
+        setApp(state)
+        composeRule.onNodeWithTag("log-meal").performClick()
+        composeRule.onNodeWithTag("sheet-panel").assertIsDisplayed()
+        Espresso.pressBack()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
+        assertNull(state.state.value.sheet)
+
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+        Espresso.pressBack()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
+        assertEquals(
+            dev.kityr.homeostasis.ui.state.ScreenKind.DASHBOARD,
+            state.state.value.screen,
+        )
     }
 
     @Test

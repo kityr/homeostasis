@@ -4,6 +4,7 @@ import dev.kityr.homeostasis.data.store.JdbcSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.data.store.StoreStatus
 import dev.kityr.homeostasis.domain.ai.aiParseEstimate
+import dev.kityr.homeostasis.domain.energy.ActiveCalorieDay
 import dev.kityr.homeostasis.domain.history.HistoryItem
 import dev.kityr.homeostasis.domain.history.HistoryItemKind
 import dev.kityr.homeostasis.domain.model.AiSettings
@@ -18,6 +19,8 @@ import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.time.LocalDate
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.domain.units.Units
+import dev.kityr.homeostasis.domain.view.viewCaloriesWithHealth
+import dev.kityr.homeostasis.ui.form.AiEstimateField
 import dev.kityr.homeostasis.ui.form.EditMealField
 import dev.kityr.homeostasis.ui.form.MealField
 import dev.kityr.homeostasis.ui.form.SettingsField
@@ -40,8 +43,17 @@ class MainStateTest {
         aiTestService: AiTestService = OfflineAiTestService,
         healthService: HealthPlatformService = UnavailableHealthPlatformService,
         gateway: DataFileGateway = UnavailableDataFileGateway,
+        imagePicker: ImagePickerGateway = UnavailableImagePickerGateway,
     ): MainState {
-        val state = MainState(store, { now }, aiService, aiTestService, healthService, gateway)
+        val state = MainState(
+            store,
+            { now },
+            aiService,
+            aiTestService,
+            healthService,
+            gateway,
+            imagePicker,
+        )
         state.load()
         return state
     }
@@ -78,11 +90,34 @@ class MainStateTest {
         var status: HealthPermissionStatus = HealthPermissionStatus.NOT_REQUESTED,
         var requestResult: HealthPermissionStatus? = null,
     ) : HealthPlatformService {
+        var active: List<ActiveCalorieDay> = emptyList()
+        var weight: WeightEntry? = null
+        val writtenWeights = mutableListOf<WeightEntry>()
+        val writtenMeals = mutableListOf<Meal>()
+        var refreshCount = 0
+        var listener: (() -> Unit)? = null
+
         override fun permissionStatus(): HealthPermissionStatus = status
         override fun requestPermission(): HealthPermissionStatus {
             val result = requestResult ?: status
             status = result
             return result
+        }
+
+        override fun refresh() {
+            refreshCount++
+        }
+
+        override fun activeCalories(): List<ActiveCalorieDay> = active
+        override fun latestWeight(): WeightEntry? = weight
+        override fun writeWeight(entry: WeightEntry) {
+            writtenWeights.add(entry)
+        }
+        override fun writeNutrition(meal: Meal) {
+            writtenMeals.add(meal)
+        }
+        override fun setOnChanged(listener: (() -> Unit)?) {
+            this.listener = listener
         }
     }
 
@@ -526,6 +561,193 @@ class MainStateTest {
             "permission granted",
             healthState.state.value.settingsForm!!.healthStatus,
         )
+    }
+
+    @Test
+    fun healthActiveCaloriesAndWeightFeedViews() {
+        val store = memoryStore()
+        val base = Settings.default()
+        val healthSettings = base.copy(
+            profile = base.profile.copy(healthConnect = true),
+            health = base.health.copy(readActiveCalories = true, readWeight = true),
+        )
+        store.saveSettings(healthSettings)
+        val today = now.localDate
+        val active = (0 until 7).map { offset ->
+            ActiveCalorieDay(today.addDays(-offset), 300.0)
+        }
+        val healthWeight = WeightEntry(at = now, kg = 78.0)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            this.active = active
+            this.weight = healthWeight
+        }
+        val state = setup(store, healthService = health)
+        val s = state.state.value
+        assertEquals(active, s.activeCalories)
+        assertEquals(healthWeight, s.healthWeight)
+        assertTrue(s.weightView!!.hasCurrent)
+        assertEquals(78.0, s.weightView!!.currentKg, 1e-9)
+        val expected = viewCaloriesWithHealth(
+            healthSettings,
+            emptyList(),
+            listOf(healthWeight),
+            active,
+            now,
+        )
+        assertEquals(expected.todayBudgetKcal, s.caloriesView!!.todayBudgetKcal, 1e-6)
+        assertTrue(health.refreshCount > 0)
+    }
+
+    @Test
+    fun healthReadTogglesGateActiveCaloriesAndWeight() {
+        val store = memoryStore()
+        val base = Settings.default()
+        val disabled = base.copy(
+            profile = base.profile.copy(healthConnect = true),
+            health = base.health.copy(readActiveCalories = false, readWeight = false),
+        )
+        store.saveSettings(disabled)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            active = listOf(ActiveCalorieDay(now.localDate, 500.0))
+            weight = WeightEntry(at = now, kg = 78.0)
+        }
+        val state = setup(store, healthService = health)
+        val s = state.state.value
+        assertTrue(s.activeCalories.isEmpty())
+        assertNull(s.healthWeight)
+        assertTrue(!s.weightView!!.hasCurrent)
+        assertEquals(0.0, s.caloriesView!!.todayBudgetKcal, 1e-9)
+    }
+
+    @Test
+    fun healthWritesRequireProfileAndWriteToggles() {
+        val base = Settings.default()
+        val enabled = base.copy(
+            profile = base.profile.copy(healthConnect = true),
+            health = base.health.copy(writeWeight = true, writeNutrition = true),
+        )
+        val store = memoryStore()
+        store.saveSettings(enabled)
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED)
+        val state = setup(store, healthService = health)
+        state.openLogWeighIn()
+        state.updateSheetField(0, "80")
+        assertTrue(state.submitSheet())
+        state.openLogMeal()
+        state.updateSheetField(MealField.KCAL, "500")
+        assertTrue(state.submitSheet())
+        assertEquals(1, health.writtenWeights.size)
+        assertEquals(80.0, health.writtenWeights[0].kg, 1e-9)
+        assertEquals(1, health.writtenMeals.size)
+        assertEquals(500, health.writtenMeals[0].kcal)
+
+        val defaultStore = memoryStore()
+        defaultStore.saveSettings(
+            base.copy(profile = base.profile.copy(healthConnect = true)),
+        )
+        val noToggles = FakeHealthService(status = HealthPermissionStatus.GRANTED)
+        val noToggleState = setup(defaultStore, healthService = noToggles)
+        noToggleState.openLogMeal()
+        noToggleState.updateSheetField(MealField.KCAL, "300")
+        assertTrue(noToggleState.submitSheet())
+        assertTrue(noToggles.writtenMeals.isEmpty())
+        assertTrue(noToggles.writtenWeights.isEmpty())
+
+        val offStore = memoryStore()
+        offStore.saveSettings(
+            base.copy(
+                profile = base.profile.copy(healthConnect = false),
+                health = base.health.copy(writeWeight = true, writeNutrition = true),
+            ),
+        )
+        val off = FakeHealthService(status = HealthPermissionStatus.GRANTED)
+        val offState = setup(offStore, healthService = off)
+        offState.openLogMeal()
+        offState.updateSheetField(MealField.KCAL, "300")
+        assertTrue(offState.submitSheet())
+        assertTrue(off.writtenMeals.isEmpty())
+    }
+
+    @Test
+    fun asyncAiEstimateUpdatesSheetAfterCompletion() {
+        val store = memoryStore()
+        var pending: ((AiEstimateOutcome) -> Unit)? = null
+        val service = object : AiEstimateService {
+            override fun estimate(
+                settings: AiSettings,
+                description: String,
+                imagePath: String,
+            ): AiEstimateOutcome = error("synchronous estimate should not be used")
+
+            override fun estimateAsync(
+                settings: AiSettings,
+                description: String,
+                imagePath: String,
+                onResult: (AiEstimateOutcome) -> Unit,
+            ) {
+                pending = onResult
+            }
+        }
+        val estimate = assertNotNull(
+            aiParseEstimate("{\"items\":[{\"name\":\"a\",\"kcal\":300}],\"total_kcal\":300}"),
+        )
+        val state = setup(store, aiService = service)
+        state.openAiEstimate()
+        state.updateSheetField(AiEstimateField.DESCRIPTION, "lunch")
+        assertFalse(state.submitSheet())
+        assertTrue(state.state.value.aiBusy)
+        assertEquals("estimating...", state.state.value.aiStatus)
+        pending?.invoke(AiEstimateOutcome.Success(estimate))
+        val sheet = assertNotNull(state.state.value.sheet)
+        assertEquals(SheetKind.LOG_MEAL, sheet.kind)
+        assertEquals("300", sheet.fieldText(MealField.KCAL))
+        assertFalse(state.state.value.aiBusy)
+        assertEquals(0, store.meals().items.size)
+    }
+
+    @Test
+    fun asyncAiTestConnectionUpdatesStatusLater() {
+        var pending: ((String) -> Unit)? = null
+        val service = object : AiTestService {
+            override fun test(settings: AiSettings): String = "unused"
+            override fun testAsync(settings: AiSettings, onResult: (String) -> Unit) {
+                pending = onResult
+            }
+        }
+        val state = setup(memoryStore(), aiTestService = service)
+        state.openScreen(ScreenKind.SETTINGS)
+        state.testAiConnection()
+        assertEquals("testing...", state.state.value.settingsForm!!.status)
+        pending?.invoke("connection ok")
+        assertEquals("connection ok", state.state.value.settingsForm!!.status)
+    }
+
+    @Test
+    fun aiImagePickFeedsDataUrlAndUnavailableShowsError() {
+        var pickedImage = ""
+        val estimate = assertNotNull(
+            aiParseEstimate("{\"items\":[{\"name\":\"a\",\"kcal\":200}],\"total_kcal\":200}"),
+        )
+        val service = AiEstimateService { _, _, imagePath ->
+            pickedImage = imagePath
+            AiEstimateOutcome.Success(estimate)
+        }
+        val picker = ImagePickerGateway {
+            it(ImagePickResult.Picked("photo.jpg", "data:image/jpeg;base64,AAAA"))
+        }
+        val state = setup(memoryStore(), aiService = service, imagePicker = picker)
+        state.openAiEstimate()
+        state.pickAiImage()
+        val sheet = assertNotNull(state.state.value.sheet)
+        assertEquals("photo.jpg", sheet.fieldText(AiEstimateField.IMAGE_PATH))
+        assertTrue(state.submitSheet())
+        assertEquals("data:image/jpeg;base64,AAAA", pickedImage)
+        assertEquals(SheetKind.LOG_MEAL, state.state.value.sheet?.kind)
+
+        val unavailable = setup(memoryStore())
+        unavailable.openAiEstimate()
+        unavailable.pickAiImage()
+        assertEquals("image picker unavailable", unavailable.state.value.sheet?.error)
     }
 
     @Test

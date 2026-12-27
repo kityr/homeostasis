@@ -1,5 +1,6 @@
 package dev.kityr.homeostasis.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,6 +80,16 @@ fun HomeostasisApp(mainState: MainState) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    BackHandler(
+        enabled = state.sheet != null || state.screen != ScreenKind.DASHBOARD,
+    ) {
+        if (state.sheet != null) {
+            mainState.closeSheet()
+        } else {
+            mainState.openScreen(ScreenKind.DASHBOARD)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -99,7 +110,7 @@ fun HomeostasisApp(mainState: MainState) {
                 BottomNav(state.screen, onSelect = mainState::openScreen)
             }
         }
-        SheetOverlay(state.sheet, imeVisible, mainState)
+        SheetOverlay(state.sheet, imeVisible, mainState, state.aiBusy)
     }
 }
 

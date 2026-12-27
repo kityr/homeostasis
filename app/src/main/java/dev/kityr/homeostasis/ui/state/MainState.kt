@@ -10,6 +10,7 @@ import dev.kityr.homeostasis.domain.ai.aiEstimateDescription
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotalKcal
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotals
 import dev.kityr.homeostasis.domain.fasting.startFast
+import dev.kityr.homeostasis.domain.energy.ActiveCalorieDay
 import dev.kityr.homeostasis.domain.history.HistoryItem
 import dev.kityr.homeostasis.domain.history.HistoryItemKind
 import dev.kityr.homeostasis.domain.history.historyBuild
@@ -24,13 +25,13 @@ import dev.kityr.homeostasis.domain.model.Settings
 import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.stats.StatsView
-import dev.kityr.homeostasis.domain.stats.statsCompute
+import dev.kityr.homeostasis.domain.stats.statsComputeWithHealth
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.domain.view.CaloriesView
 import dev.kityr.homeostasis.domain.view.FastView
 import dev.kityr.homeostasis.domain.view.WeightView
-import dev.kityr.homeostasis.domain.view.viewCalories
+import dev.kityr.homeostasis.domain.view.viewCaloriesWithHealth
 import dev.kityr.homeostasis.domain.view.viewClock
 import dev.kityr.homeostasis.domain.view.viewFast
 import dev.kityr.homeostasis.domain.view.viewWeight
@@ -70,6 +71,10 @@ fun historyVisible(items: List<HistoryItem>, tab: HistoryTab): List<HistoryItem>
 fun historyHasMore(items: List<HistoryItem>, tab: HistoryTab): Boolean =
     items.count { historyMatchesTab(it, tab) } > HISTORY_MAX_VISIBLE
 
+private fun sameWeightDayAndKg(a: WeightEntry, b: WeightEntry): Boolean =
+    a.at.localDate == b.at.localDate &&
+        Math.round(a.kg * 100.0) == Math.round(b.kg * 100.0)
+
 sealed class AiEstimateOutcome {
     data class Success(val estimate: AiEstimate) : AiEstimateOutcome()
     data class Failure(val message: String) : AiEstimateOutcome()
@@ -77,6 +82,15 @@ sealed class AiEstimateOutcome {
 
 fun interface AiEstimateService {
     fun estimate(settings: AiSettings, description: String, imagePath: String): AiEstimateOutcome
+
+    fun estimateAsync(
+        settings: AiSettings,
+        description: String,
+        imagePath: String,
+        onResult: (AiEstimateOutcome) -> Unit,
+    ) {
+        onResult(estimate(settings, description, imagePath))
+    }
 }
 
 object OfflineAiEstimateService : AiEstimateService {
@@ -107,6 +121,8 @@ data class UiState(
     val storeError: String = "",
     val aiBusy: Boolean = false,
     val aiStatus: String = "",
+    val activeCalories: List<ActiveCalorieDay> = emptyList(),
+    val healthWeight: WeightEntry? = null,
 )
 
 private enum class DataAction {
@@ -124,6 +140,7 @@ class MainState(
     private val aiTestService: AiTestService = OfflineAiTestService,
     private val healthService: HealthPlatformService = UnavailableHealthPlatformService,
     private val dataGateway: DataFileGateway = UnavailableDataFileGateway,
+    private val imagePicker: ImagePickerGateway = UnavailableImagePickerGateway,
 ) {
     private val _state = MutableStateFlow(
         UiState(storeVolatile = store.isVolatile, storeError = store.lastError),
@@ -132,6 +149,12 @@ class MainState(
 
     private var restoreConfirm = false
     private var zeroRetryBytes: ByteArray? = null
+    private var pickedAiImageDataUrl: String? = null
+    private var aiRequestId = 0
+
+    init {
+        healthService.setOnChanged { refresh() }
+    }
 
     fun load() {
         val settings = loadSettings()
@@ -185,10 +208,37 @@ class MainState(
         val now = nowProvider()
         var current = _state.value
         val settings = current.settings
+        if (settings.profile.healthConnect) healthService.refresh()
+        val activeCalories = if (settings.profile.healthConnect &&
+            settings.health.readActiveCalories
+        ) {
+            healthService.activeCalories()
+        } else {
+            emptyList()
+        }
+        val healthWeight = if (settings.profile.healthConnect && settings.health.readWeight) {
+            healthService.latestWeight()
+        } else {
+            null
+        }
+        val viewWeights = if (healthWeight != null &&
+            current.weights.none { sameWeightDayAndKg(it, healthWeight) }
+        ) {
+            current.weights + healthWeight
+        } else {
+            current.weights
+        }
         val fastView = viewFast(settings, current.meals, current.fasts, now)
-        val caloriesView = viewCalories(settings, current.meals, current.weights, now)
-        val weightView = viewWeight(settings, current.weights, now)
-        val stats = statsCompute(settings, current.meals, current.weights, current.fasts, now)
+        val caloriesView = viewCaloriesWithHealth(settings, current.meals, viewWeights, activeCalories, now)
+        val weightView = viewWeight(settings, viewWeights, now)
+        val stats = statsComputeWithHealth(
+            settings,
+            current.meals,
+            viewWeights,
+            current.fasts,
+            activeCalories,
+            now,
+        )
         val history = historyBuild(settings, current.meals, current.weights, current.fasts, now)
 
         var updatedSettings = settings
@@ -213,6 +263,8 @@ class MainState(
             weightView = weightView,
             stats = stats,
             history = history,
+            activeCalories = activeCalories,
+            healthWeight = healthWeight,
         )
         val form = current.settingsForm
         if (current.screen == ScreenKind.SETTINGS && form != null &&
@@ -317,8 +369,11 @@ class MainState(
 
     fun testAiConnection() {
         val form = _state.value.settingsForm ?: return
-        val status = aiTestService.test(form.aiSettings())
-        updateSettings { it.setStatus(status) }
+        val settings = form.aiSettings()
+        updateSettings { it.setStatus("testing...") }
+        aiTestService.testAsync(settings) { status ->
+            updateSettings { it.setStatus(status) }
+        }
     }
 
     fun submitSettings(): Boolean {
@@ -591,10 +646,39 @@ class MainState(
 
     fun openAiEstimate() {
         val units = _state.value.settings.units
+        pickedAiImageDataUrl = null
+        aiRequestId++
         _state.value = _state.value.copy(
             sheet = sheetFormOpen(SheetKind.AI_ESTIMATE, units),
+            aiBusy = false,
             aiStatus = "",
         )
+    }
+
+    fun pickAiImage() {
+        val sheet = _state.value.sheet ?: return
+        if (sheet.kind != SheetKind.AI_ESTIMATE) return
+        imagePicker.pick { result ->
+            val current = _state.value.sheet ?: return@pick
+            if (current.kind != SheetKind.AI_ESTIMATE) return@pick
+            when (result) {
+                is ImagePickResult.Cancelled -> Unit
+                is ImagePickResult.Error -> {
+                    val message = result.message.ifEmpty { "could not read image" }
+                    _state.value = _state.value.copy(
+                        sheet = current.setError(message),
+                        aiStatus = message,
+                    )
+                }
+                is ImagePickResult.Picked -> {
+                    pickedAiImageDataUrl = result.dataUrl
+                    val updated = current
+                        .clearError()
+                        .replaceFieldText(AiEstimateField.IMAGE_PATH, result.name)
+                    _state.value = _state.value.copy(sheet = updated, aiStatus = "")
+                }
+            }
+        }
     }
 
     fun openAiEstimateFromMealSheet() = openAiEstimate()
@@ -625,13 +709,21 @@ class MainState(
     }
 
     fun closeSheet() {
-        _state.value = _state.value.copy(sheet = null)
+        pickedAiImageDataUrl = null
+        aiRequestId++
+        _state.value = _state.value.copy(sheet = null, aiBusy = false, aiStatus = "")
     }
 
     fun setSheetFocus(index: Int) = updateSheet { it.setFocus(index) }
 
-    fun updateSheetField(index: Int, text: String) =
-        updateSheet { it.replaceFieldText(index, text) }
+    fun updateSheetField(index: Int, text: String) {
+        val sheet = _state.value.sheet ?: return
+        if (sheet.kind == SheetKind.AI_ESTIMATE && index == AiEstimateField.IMAGE_PATH) {
+            pickedAiImageDataUrl = null
+        }
+        val next = sheet.replaceFieldText(index, text)
+        _state.value = _state.value.copy(sheet = next)
+    }
 
     fun insertSheetText(text: String) = updateSheet { form ->
         form.insertText(text) ?: form
@@ -692,6 +784,15 @@ class MainState(
             )
             return false
         }
+        val settings = _state.value.settings
+        if (settings.profile.healthConnect) {
+            result.weight?.let { entry ->
+                if (settings.health.writeWeight) healthService.writeWeight(entry)
+            }
+            result.meal?.let { meal ->
+                if (settings.health.writeNutrition) healthService.writeNutrition(meal)
+            }
+        }
         _state.value = _state.value.copy(sheet = null)
         reloadData()
         refresh()
@@ -700,19 +801,42 @@ class MainState(
 
     private fun submitAiEstimate(sheet: SheetForm, now: Timestamp): Boolean {
         val description = sheet.fieldText(AiEstimateField.DESCRIPTION)
-        val imagePath = sheet.fieldText(AiEstimateField.IMAGE_PATH)
-        if (description.isEmpty() && imagePath.isEmpty()) {
+        val typedImage = sheet.fieldText(AiEstimateField.IMAGE_PATH)
+        val imageInput = pickedAiImageDataUrl ?: typedImage
+        if (description.isEmpty() && imageInput.isEmpty()) {
             _state.value = _state.value.copy(
                 sheet = sheet.setError("enter a description or image path"),
             )
             return false
         }
-        val outcome = aiService.estimate(_state.value.settings.ai, description, imagePath)
+        if (_state.value.aiBusy) return false
+        val aiSettings = _state.value.settings.ai
+        val requestId = ++aiRequestId
+        var sync = true
+        var syncResult: Boolean? = null
+        _state.value = _state.value.copy(aiBusy = true, aiStatus = "estimating...")
+        aiService.estimateAsync(aiSettings, description, imageInput) { outcome ->
+            if (requestId != aiRequestId) return@estimateAsync
+            val ok = applyAiOutcome(outcome)
+            if (sync) syncResult = ok
+        }
+        sync = false
+        return syncResult ?: false
+    }
+
+    private fun applyAiOutcome(outcome: AiEstimateOutcome): Boolean {
+        val current = _state.value
+        val sheet = current.sheet
+        if (sheet == null || sheet.kind != SheetKind.AI_ESTIMATE) {
+            _state.value = current.copy(aiBusy = false, aiStatus = "")
+            return false
+        }
         when (outcome) {
             is AiEstimateOutcome.Failure -> {
-                _state.value = _state.value.copy(
+                _state.value = current.copy(
                     sheet = sheet.setError(outcome.message),
                     aiStatus = outcome.message,
+                    aiBusy = false,
                 )
                 return false
             }
@@ -720,13 +844,19 @@ class MainState(
                 val estimate = outcome.estimate
                 val kcal = aiEstimateTotalKcal(estimate)
                 if (kcal < 1L || kcal > 20000L) {
-                    _state.value = _state.value.copy(
+                    _state.value = current.copy(
                         sheet = sheet.setError("estimate calories out of range"),
+                        aiBusy = false,
                     )
                     return false
                 }
                 val prefilled = prefillMealFromEstimate(estimate)
-                _state.value = _state.value.copy(sheet = prefilled, aiStatus = "")
+                pickedAiImageDataUrl = null
+                _state.value = current.copy(
+                    sheet = prefilled,
+                    aiStatus = "",
+                    aiBusy = false,
+                )
                 return true
             }
         }

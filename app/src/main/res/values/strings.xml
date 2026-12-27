@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Homeostasis</string>
+    <string name="health_rationale">Homeostasis stores all meals, weigh-ins, fasts and settings locally on this device. Health Connect is optional: when enabled it only reads active calories and body weight to improve your energy budget, and only writes weight or meal nutrition entries you explicitly save. Nothing is sent to a server.</string>
 </resources>

@@ -94,7 +94,8 @@ app/
         store/            SqlDriver, Android SQL driver, Store (schema/CRUD/settings)
         backup/           JSON backup v1 encode/decode + §6.3 dedupe
         zero/             Zero mapping, merge, ISO-8601, ZipCrypto + zip reader/writer
-      platform/           Health Connect, SAF, HTTP/image (M7)
+      platform/           Health Connect service, SAF/file + image gateways,
+                          OkHttp AI transport/image scaling, PlatformUi bridge
     res/
       font/               jetbrains_mono_regular.ttf, jetbrains_mono_bold.ttf
       values/             strings, colors, base theme

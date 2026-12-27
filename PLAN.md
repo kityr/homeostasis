@@ -17,7 +17,7 @@ behavioural reference during the port.
 | **M4** | Compose design system and UI primitives, screenshot test setup | ✅ done |
 | **M5** | Dashboard, logging/AI/backfill sheets, single state holder, motion | ✅ done |
 | **M6** | History, statistics, settings screens (incl. DATA card) | ✅ done |
-| **M7** | Android platform integration: Health Connect, SAF, AI HTTP/image | ⬜ |
+| **M7** | Android platform integration: Health Connect, SAF, AI HTTP/image | ✅ done |
 | **M8** | Full verification, device upgrade test, parity sign-off, documentation | ⬜ |
 
 ## Non-negotiable compatibility (must hold before cutover)
@@ -170,7 +170,7 @@ reference sizes; UI tests compile and pass on device/emulator.
       validation, clear+close on success; edit meal/weight/fast backfill sheets.
 - [x] AI estimate sheet UI + injectable estimate-service seam + prefilled
       editable meal form, never auto-saves (platform image picker and HTTP land
-      in M7).
+      in M7, now complete).
 - [x] Presentation-only animations: press springs, sheet open/close, error
       shake, chart reveal, scroll/fling; animations never change displayed
       calculations.
@@ -194,19 +194,19 @@ Exit criteria: dashboard and every sheet match reference screenshots at
 Exit criteria: navigation, sheets, validation errors, settings save/reset, and
 data actions covered by Compose UI tests and golden screenshots.
 
-## M7 — Android platform integration ⬜
+## M7 — Android platform integration ✅
 
-- [ ] Health Connect via AndroidX `health-connect-client`: manifest
+- [x] Health Connect via AndroidX `health-connect-client`: manifest
       permissions, rationale activity/alias, permission request, 14-day active
       calories + latest weight reads, optional weight/nutrition write-back
       gated by settings toggles.
-- [ ] SAF via `ActivityResultContracts.OpenDocument` / `CreateDocument` with
+- [x] SAF via `ActivityResultContracts.OpenDocument` / `CreateDocument` with
       default names `zero-fasting-data.zip` / `homeostasis-backup.json`.
-- [ ] AI HTTP via OkHttp chat-completions; reuse ported parser/prefill contract;
+- [x] AI HTTP via OkHttp chat-completions; reuse ported parser/prefill contract;
       image picker + Bitmap downscale ≤1024 px JPEG data URL.
-- [ ] Insets/IME/system back: Compose `imePadding`/`navigationBarsPadding`, back
+- [x] Insets/IME/system back: Compose `imePadding`/`navigationBarsPadding`, back
       closes sheet/screen appropriately.
-- [ ] Lifecycle: refresh on resume/focus; preserve sheet/input state or close
+- [x] Lifecycle: refresh on resume/focus; preserve sheet/input state or close
       sheets cleanly when backgrounded.
 
 Exit criteria: Health Connect dialog opens and resolves; encrypted Zero import

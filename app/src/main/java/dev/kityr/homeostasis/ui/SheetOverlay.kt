@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +48,7 @@ import dev.kityr.homeostasis.ui.form.EditWeightField
 import dev.kityr.homeostasis.ui.form.SheetForm
 import dev.kityr.homeostasis.ui.form.SheetKind
 import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.theme.DetailStyle
 import dev.kityr.homeostasis.ui.theme.HomeostasisColors
 import dev.kityr.homeostasis.ui.theme.HomeostasisDimens
 import dev.kityr.homeostasis.ui.theme.LabelStyle
@@ -56,6 +58,7 @@ fun BoxScope.SheetOverlay(
     sheet: SheetForm?,
     compact: Boolean,
     mainState: MainState,
+    aiBusy: Boolean = false,
 ) {
     var lastSheet by remember { mutableStateOf<SheetForm?>(null) }
     if (sheet != null) lastSheet = sheet
@@ -65,12 +68,17 @@ fun BoxScope.SheetOverlay(
         exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 3 },
     ) {
         val display = sheet ?: lastSheet ?: return@AnimatedVisibility
-        SheetContent(display, compact, mainState)
+        SheetContent(display, compact, mainState, aiBusy)
     }
 }
 
 @Composable
-private fun SheetContent(form: SheetForm, compact: Boolean, mainState: MainState) {
+private fun SheetContent(
+    form: SheetForm,
+    compact: Boolean,
+    mainState: MainState,
+    aiBusy: Boolean,
+) {
     val margin = if (compact) 4.dp else HomeostasisDimens.pagePad
     val pad = if (compact) 8.dp else HomeostasisDimens.cardPad
     val gap = if (compact) 6.dp else HomeostasisDimens.cardGap
@@ -112,6 +120,7 @@ private fun SheetContent(form: SheetForm, compact: Boolean, mainState: MainState
                 .align(Alignment.BottomCenter)
                 .widthIn(max = HomeostasisDimens.maxContentWidth)
                 .fillMaxWidth()
+                .then(if (compact) Modifier else Modifier.navigationBarsPadding())
                 .padding(horizontal = margin, vertical = margin)
                 .graphicsLayer { translationX = shake.value * density.density }
                 .background(HomeostasisColors.surface)
@@ -128,6 +137,22 @@ private fun SheetContent(form: SheetForm, compact: Boolean, mainState: MainState
                 modifier = Modifier.testTag("sheet-title"),
             )
             SheetFields(form, gap, mainState)
+            if (form.kind == SheetKind.AI_ESTIMATE) {
+                TuiButton(
+                    label = "pick image",
+                    primary = false,
+                    onClick = mainState::pickAiImage,
+                    testTag = "sheet-pick-image",
+                )
+            }
+            if (aiBusy) {
+                Text(
+                    "estimating...",
+                    style = DetailStyle,
+                    color = HomeostasisColors.muted,
+                    modifier = Modifier.testTag("sheet-ai-busy"),
+                )
+            }
             TuiErrorLine(form.error, Modifier.testTag("sheet-error"))
             if (form.kind == SheetKind.LOG_MEAL) {
                 TuiButton(

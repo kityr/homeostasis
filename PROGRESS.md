@@ -7,11 +7,11 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M6 complete** |
-| Unit tests | **156 green** (`testDebugUnitTest`) |
+| Milestone | **M0–M7 complete** |
+| Unit tests | **170 green** (`testDebugUnitTest`) |
 | Build | `:app:assembleDebug` successful — 14 MB debug APK |
 | Lint | `:app:lintDebug` green (warnings only) |
-| UI tests | **19 green on Pixel 7** (`connectedDebugAndroidTest`) |
+| UI tests | **25 green on Pixel 7** (`connectedDebugAndroidTest`) |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
 | Last verified | 2026-12-27 |
 
@@ -26,7 +26,7 @@ specified in `SPEC.md`.
 | M4 | Compose design system + primitives | ✅ done |
 | M5 | Dashboard, sheets, state, motion | ✅ done |
 | M6 | History, statistics, settings screens | ✅ done |
-| M7 | Android platform integration | ⬜ |
+| M7 | Android platform integration | ✅ done |
 | M8 | Verification and cutover | ⬜ |
 
 ## Completed detail
@@ -140,29 +140,61 @@ specified in `SPEC.md`.
   history meals/fasts, stats, settings and edit-meal sheet at 390×844 / 420×900
   and captures were visually inspected.
 
+### M7 — Android platform integration (complete)
+- `platform.health.AndroidHealthService`: Health Connect availability and
+  permission status via `checkSelfPermission`, permission requests through
+  `PermissionController.createRequestPermissionResultContract`, throttled
+  background refresh with paginated 14-day `ActiveCaloriesBurnedRecord`
+  aggregation (record start-zone local dates), latest `WeightRecord`, and
+  gated weight/nutrition inserts under settings toggles. Manifest declares the
+  four health permissions, rationale activity, usage alias, and provider
+  queries.
+- `platform.files.AndroidDataFileGateway` + `AndroidImagePickerGateway`:
+  `OpenDocument` / `CreateDocument` SAF contracts with default names
+  `zero-fasting-data.zip` / `homeostasis-backup.json`, background IO, and
+  image picking that decodes/downscales to ≤1024 px JPEG data URLs
+  (`AiImage`, matching reference scale vectors).
+- `platform.ai.AiHttpClient`, `OkHttpAiTestService`, `OkHttpAiEstimateService`:
+  OkHttp chat-completions with `/chat/completions` URL normalization, optional
+  bearer auth, 8 s connect / 30 s call timeouts, exact config/offline/HTTP error
+  prefixes, lenient response parsing, and async callbacks off the main thread.
+  `MainState` now drives async AI estimate/test and image-picker selection
+  (prefill remains editable and is never auto-saved).
+- `MainState` merges health active calories and latest weight (same-day/round
+  kg duplicate rule) into dashboard/stats views and performs gated health
+  writes after successful saves. `HealthPlatformService` / `AiTestService` /
+  `AiEstimateService` seams gained async/default methods so existing fakes and
+  UI tests stay compatible.
+- Compose: system back closes an open sheet, then returns non-dashboard screens
+  to the dashboard; sheet bottom respects navigation-bar insets when the IME is
+  closed; background/resume preserves sheet input and refreshes the clock.
+- Tests: 14 new JVM unit tests (`AiHttp`, `AiImage` scale/sample, health
+  read/write gating, async AI estimate/test, image-picker data URL) and 6 new
+  Pixel 7 instrumented tests (AI JPEG downscale file/bitmap, SAF gateway
+  contract/cancel, health service status, system back, background/resume
+  preservation). Verified on the Pixel 7 (API 37): Health Connect dialog opens
+  and resolves to `permission granted`; encrypted Zero fixture imports via SAF
+  as `1052 fasts, 3 weights, 3 moods added (2 duplicates skipped)`; backup SAVE
+  writes `homeostasis-backup.json`; lint clean (pre-existing version warnings
+  only).
+
 ## Next up
 
-1. Start M7: wire Android platform services behind the M6 seams — Health
-   Connect (`HealthPlatformService` + calories/weight read + gated write-back),
-   SAF (`DataFileGateway` with `OpenDocument`/`CreateDocument` default names),
-   AI HTTP (`AiTestService` + estimate service via OkHttp) and image picker.
-2. Then M8: remaining C test parity, device upgrade/cutover verification, and
-   final docs/tag.
+1. Start M8: remaining C test parity, automated screenshot golden diffing,
+   device upgrade/cutover verification, and final docs/tag.
 
 ## Known caveats / deferred
 
-- Screenshot capture harness exists in `ScreenshotCaptureTest` (device captures
-  at 390×844 and 420×900); automated pixel-golden diffing is not enforced yet.
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
   on the Pixel 7; release keeps `dev.kityr.homeostasis` and versionCode
   `20000001` for the upgrade path.
-- M5 AI estimate sheet uses an injectable service with offline default; HTTP
-  and image picker land in M7.
-- M6 DATA/health/AI-test actions are wired through injectable gateways with
-  offline/unavailable defaults; real SAF file pickers, Health Connect and
-  OkHttp transport land in M7.
-- M6 screenshot harness captures all main screens/sheets (no automated
+- Screenshot capture harness captures all main screens/sheets (no automated
   pixel-golden diffing enforced yet).
+- Health/SAF/AI platform services are wired in the debug app; release
+  minification and the real-device upgrade path from the C APK remain M8.
+- AI real-network flows require a configured base URL/key; unit tests cover
+  config/offline/HTTP errors via a fake OkHttp interceptor, and the device UI
+  surfaces explicit error/status strings.
 - Store unit tests use `sqlite-jdbc` as a test-only dependency; device/emulator
   SQLite is exercised when UI/platform wiring lands.
 - `dl.google.com` returns 404 on this host; Aliyun mirrors are configured as
