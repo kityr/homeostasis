@@ -54,5 +54,6 @@ reuse app/backup version numbers for it.
    `app/build.gradle.kts`.
 2. Run JVM tests, lint, debug build, and device instrumented/golden tests when
    behavior or layout changed.
-3. Update `README.md` / `PROGRESS.md` as needed and tag the commit
-   `v<versionName>`.
+3. Update `README.md` / `PROGRESS.md` as needed and push a `v<versionName>`
+   tag; `.github/workflows/release.yml` builds the signed release and creates
+   the GitHub Release (see `RELEASING.md`).

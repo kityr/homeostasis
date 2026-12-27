@@ -29,6 +29,7 @@ architecture or workflow changes.
 | `PROGRESS.md` | Living status / detailed completion log |
 | `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5, open decisions |
 | `VERSIONING.md` | App, DB schema, settings JSON, and backup version policy |
+| `RELEASING.md` | Signing keystore/secrets, tag-driven GitHub release workflow |
 | `MIGRATION.md` | Cutover, signing, device migration notes |
 
 ## Catch-up routine
@@ -52,6 +53,12 @@ architecture or workflow changes.
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
+- Tag-driven release workflow (`.github/workflows/release.yml`, see
+  `RELEASING.md`) builds a release-keystore-signed APK on `v<versionName>`
+  tags and attaches APK/SHA-256/R8 mapping to a GitHub Release. Release
+  signing env vars `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`,
+  `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` are required for signed local
+  release builds; GitHub secrets hold the base64 keystore and passwords.
 - **R1 complete** — F11 weight-delete/trend bug fixed (stale Health Connect
   weight no longer merged as a trend sample), derived-view invalidation audit
   covered, versioning set up (`VERSIONING.md`, Settings footer), CI added.

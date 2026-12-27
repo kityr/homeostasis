@@ -259,6 +259,24 @@ specified in `SPEC.md`.
   (incl. 9 goldens); lint (0 errors, 15 pre-existing warnings) and
   assembleDebug green.
 
+### Release automation (complete)
+- Added `.github/workflows/release.yml`: tag-driven (`v<versionName>`),
+  validates tag against `appVersionName`, runs JVM tests/lint, builds the
+  minified release APK, verifies signature with `apksigner`, writes a SHA-256
+  checksum and R8 mapping, and creates/uploads a GitHub Release with generated
+  notes. `workflow_dispatch` supported when run from a tag ref.
+- Generated a dedicated 4096-bit RSA release keystore at
+  `~/.android/homeostasis-release.keystore` (alias `homeostasis`, PKCS12);
+  credentials/env stored outside the repo at `~/.android/homeostasis-release.env`.
+  `app/build.gradle.kts` signs release only when all four `RELEASE_*` env vars
+  are present (otherwise unsigned).
+- Documented secrets and release procedure in `RELEASING.md`; verified local
+  signed `0.3.0` release build (certificate `CN=Homeostasis`), correct
+  `versionCode 20000300`, and R8 mapping output.
+- GitHub repo secrets still need to be populated before pushing the first
+  release tag; previous device build was debug-keystore-signed, so first
+  release-key install requires uninstall/reinstall + backup restore.
+
 ## Next up
 
 R3 — feature toggles, onboarding, and reset in `ROADMAP.md`. Cutover tag
