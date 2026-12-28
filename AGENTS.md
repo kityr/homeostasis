@@ -13,7 +13,7 @@ architecture or workflow changes.
   `targetSdk = 36`, `minSdk = 26`, JVM 17.
 - PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
   abstraction over the legacy C `files/homeostasis.db` schema.
-- Current build: `versionName = "0.3.0"`, `versionCode = 20000300` (derived
+- Current build: `versionName = "0.4.0"`, `versionCode = 20000400` (derived
   from the semver policy in `VERSIONING.md`).
 - Existing tests: JVM unit tests (`testDebugUnitTest`) and Compose
   instrumented/golden tests (`app/src/androidTest`).
@@ -47,9 +47,9 @@ architecture or workflow changes.
 - M0–M8 complete: full Kotlin/Compose app, schema-compatible SQLite store,
   JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
-- Latest verification: 179 JVM unit tests, 38 instrumented tests including 9
-  golden screenshots on Pixel 7, lint, debug, minified release. Latest
-  published release: `v0.3.0`.
+- Latest verification: 194 JVM unit tests, 42 instrumented tests including 9
+  golden screenshots on Pixel 7, lint, debug. Latest published release:
+  `v0.3.0`; current build `0.4.0` (unreleased).
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
@@ -67,9 +67,14 @@ architecture or workflow changes.
   picker attachment, settings reordered (Profile top → Data bottom) with pinned
   save bar, calorie rounding setting (default round daily intake up to 100),
   affected goldens refreshed.
-- Active roadmap: `ROADMAP.md`, starting at **R3 — feature toggles, onboarding,
-  and reset**. Feedback items F1–F17 are tracked there with milestones and open
-  decisions.
+- **R3 complete** — feature toggles (`features: {fasting, weighing, calories}`),
+  guarded data reset with scope + typed `RESET` confirmation, and four-step
+  onboarding (profile → features → fasting mode → optional backup/Zero restore,
+  skip/revisit via Settings → Data → setup wizard), with `onboarding_complete`
+  in settings JSON defaulting true for legacy documents. App version `0.4.0`.
+- Active roadmap: `ROADMAP.md`, starting at **R4 — insights and dashboard
+  composition**. Feedback items F1–F17 are tracked there with milestones and
+  open decisions.
 
 ## Build, test, lint (this machine)
 
