@@ -365,6 +365,27 @@ class HomeostasisAppTest {
     }
 
     @Test
+    fun dataResetRequiresTypedConfirmation() {
+        val state = populatedState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("data-reset").performScrollTo().performClick()
+        composeRule.onNodeWithTag("data-status").performScrollTo()
+            .assertTextContains("type RESET to confirm data reset")
+        assertTrue(state.state.value.meals.isNotEmpty())
+
+        composeRule.onNodeWithTag("reset-scope-records").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-field-11").performScrollTo()
+            .performTextInput("RESET")
+        composeRule.onNodeWithTag("data-reset").performScrollTo().performClick()
+        composeRule.onNodeWithTag("data-status").performScrollTo()
+            .assertTextContains("records cleared")
+        assertTrue(state.state.value.meals.isEmpty())
+        assertTrue(state.state.value.weights.isEmpty())
+        assertTrue(state.state.value.fasts.isEmpty())
+    }
+
+    @Test
     fun featureTogglesHideSectionsAcrossScreens() {
         val state = populatedState()
         setApp(state)

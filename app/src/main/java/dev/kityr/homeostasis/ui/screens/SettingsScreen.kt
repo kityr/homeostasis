@@ -210,6 +210,45 @@ private fun DataCard(
             onClick = mainState::dataRestoreBackup,
             testTag = "data-restore-backup",
         )
+        ChipSection("RESET DATA") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TuiChip(
+                        label = "records only",
+                        selected = form.resetRecordsOnly,
+                        onClick = { mainState.settingsSetResetRecordsOnly(true) },
+                        modifier = Modifier.weight(1f),
+                        testTag = "reset-scope-records",
+                    )
+                    TuiChip(
+                        label = "everything",
+                        selected = !form.resetRecordsOnly,
+                        onClick = { mainState.settingsSetResetRecordsOnly(false) },
+                        modifier = Modifier.weight(1f),
+                        testTag = "reset-scope-all",
+                    )
+                }
+                Text(
+                    if (form.resetRecordsOnly) {
+                        "deletes all records; keeps settings"
+                    } else {
+                        "deletes all records and settings"
+                    },
+                    style = DetailStyle,
+                    color = HomeostasisColors.muted,
+                )
+                SettingsFieldRow(form, SettingsField.RESET_CONFIRM, mainState, requesters)
+                TuiButton(
+                    label = "reset data",
+                    primary = false,
+                    onClick = mainState::dataReset,
+                    testTag = "data-reset",
+                )
+            }
+        }
     }
 }
 

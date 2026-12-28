@@ -526,6 +526,30 @@ class Store private constructor(
         }
     }
 
+    // ---- data lifecycle ----
+
+    fun clearData(includeSettings: Boolean = false): StoreStatus {
+        return try {
+            driver.exec("BEGIN")
+            if (includeSettings) {
+                driver.exec(
+                    "DELETE FROM meals; DELETE FROM weights; DELETE FROM fasts; " +
+                        "DELETE FROM moods; DELETE FROM settings;",
+                )
+            } else {
+                driver.exec("DELETE FROM meals; DELETE FROM weights; DELETE FROM fasts; DELETE FROM moods;")
+            }
+            driver.exec("COMMIT")
+            StoreStatus.OK
+        } catch (e: Exception) {
+            try {
+                driver.exec("ROLLBACK")
+            } catch (_: Exception) {
+            }
+            setSqliteError("clear data", e)
+        }
+    }
+
     // ---- JSON backup ----
 
     private fun mapBackupStatus(status: BackupStatus): StoreStatus = when (status) {

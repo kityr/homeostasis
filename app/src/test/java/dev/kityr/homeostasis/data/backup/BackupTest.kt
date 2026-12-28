@@ -42,6 +42,7 @@ class BackupTest {
             ai = base.ai.copy(apiKey = "secret", model = "test-model"),
             fast = base.fast.copy(targetMin = 18 * 60),
             features = FeatureToggles(fasting = false, weighing = true, calories = false),
+            onboardingComplete = false,
         )
     }
 
@@ -87,7 +88,8 @@ class BackupTest {
             a.ai.apiKey == b.ai.apiKey &&
             a.ai.model == b.ai.model &&
             a.roundCaloriesUp == b.roundCaloriesUp &&
-            a.features == b.features
+            a.features == b.features &&
+            a.onboardingComplete == b.onboardingComplete
     }
 
     private fun memoryStore() = Store.openInMemory(JdbcSqlDriverFactory)

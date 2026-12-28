@@ -157,6 +157,10 @@ Two modes, chosen in settings:
 - Fasting: mode (classic / meal-log), target duration, threshold duration,
   preset picker (12/14/16/18/20/24 h + custom) — lives here, not on the card.
 - VLM Analysis configuration + test button.
+- Data: import/export Zero and JSON backup; guarded data reset under the
+  Data compartment with scope choice (`records only` or `everything`) and typed
+  `RESET` confirmation. Records-only clears meals/weights/fasts/moods and keeps
+  settings; everything also clears settings and restarts onboarding.
 - Profile sits at the top; Data sits at the very bottom. Settings use a pinned
   bottom cancel/save bar.
 
@@ -396,14 +400,15 @@ the stored offset; "today"/week boundaries use current device offset.
 | **MoodEntry** | `id`, `at`, `emotion: int`, `note?` |
 | **Profile** | `birth_date`, `sex: Male \| Female`, `height_cm`, `activity` (5 levels), `health_connect: bool` |
 | **Goal** | `target_weight_kg`, `rate_kg_per_week`, `target_date`, `basis: Rate \| Date` |
-| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `round_calories_up: bool`, `features: { fasting, weighing, calories }`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }` (legacy key name for VLM settings), `week_budget?: { week_start, daily_budget_kcal }` |
+| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `round_calories_up: bool`, `features: { fasting, weighing, calories }`, `onboarding_complete: bool`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }` (legacy key name for VLM settings), `week_budget?: { week_start, daily_budget_kcal }` |
 
 Defaults: profile (1990-01-01, Male, 175 cm, Moderate, health off); goal
 (75 kg, −0.5 kg/week, 2026-12-31, Rate basis); mode MealLog; metric; calorie
-rounding up to 100 on; fasting/weighing/calories features all on; fast target
-16 h, threshold 12 h; VLM (OpenAI base URL `https://api.openai.com/v1`,
-`gpt-4o-mini`, empty key). Legacy settings JSON without `features` defaults all
-three toggles on.
+rounding up to 100 on; fasting/weighing/calories features all on; onboarding
+complete true; fast target 16 h, threshold 12 h; VLM (OpenAI base URL
+`https://api.openai.com/v1`, `gpt-4o-mini`, empty key). A fresh install with no
+stored settings starts onboarding; legacy settings JSON without `features`
+defaults all three toggles on and without `onboarding_complete` defaults true.
 
 ### 5.2 Persistence expectations
 

@@ -378,6 +378,9 @@ class MainState(
     fun settingsSetCaloriesEnabled(enabled: Boolean) =
         updateSettings { it.setCaloriesEnabled(enabled) }
 
+    fun settingsSetResetRecordsOnly(recordsOnly: Boolean) =
+        updateSettings { it.setResetRecordsOnly(recordsOnly) }
+
     fun settingsSetFastPreset(hours: Int) = updateSettings { it.setFastPreset(hours) }
 
     fun settingsApplyBmiPreset(bmiPreset: Double) = updateSettings { it.applyBmiPreset(bmiPreset) }
@@ -666,6 +669,55 @@ class MainState(
         zeroRetryBytes = null
         dataGateway.read(DataFileKind.JSON_BACKUP) { result ->
             handleDataRead(DataAction.RESTORE_BACKUP, result)
+        }
+    }
+
+    fun dataReset() {
+        val form = _state.value.settingsForm ?: return
+        restoreConfirm = false
+        zeroRetryBytes = null
+        if (!form.resetConfirmed()) {
+            updateSettings { it.setDataStatus("type RESET to confirm data reset") }
+            return
+        }
+        val keepSettings = form.resetRecordsOnly
+        val status = store.clearData(includeSettings = !keepSettings)
+        if (status != StoreStatus.OK) {
+            _state.value = _state.value.copy(storeError = store.lastError)
+            updateSettings { it.setDataStatus("could not reset data") }
+            return
+        }
+        pickedAiImageDataUrl = null
+        aiRequestId++
+        if (keepSettings) {
+            val settings = loadSettings()
+            _state.value = _state.value.copy(
+                settings = settings,
+                meals = emptyList(),
+                weights = emptyList(),
+                fasts = emptyList(),
+                sheet = null,
+                aiBusy = false,
+                aiStatus = "",
+                settingsForm = SettingsForm.open(settings)
+                    .setHealthStatus(initialHealthStatus())
+                    .setDataStatus("records cleared"),
+            )
+            refresh()
+        } else {
+            _state.value = _state.value.copy(
+                settings = Settings.default().copy(onboardingComplete = false),
+                meals = emptyList(),
+                weights = emptyList(),
+                fasts = emptyList(),
+                sheet = null,
+                aiBusy = false,
+                aiStatus = "",
+                settingsForm = null,
+                screen = ScreenKind.DASHBOARD,
+                historyTab = HistoryTab.MEALS,
+            )
+            refresh()
         }
     }
 

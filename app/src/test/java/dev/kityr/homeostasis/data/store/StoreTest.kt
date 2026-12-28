@@ -47,6 +47,7 @@ class StoreTest {
             ai = base.ai.copy(apiKey = "secret", model = "test-model"),
             fast = base.fast.copy(targetMin = 18 * 60),
             features = FeatureToggles(fasting = false, weighing = true, calories = false),
+            onboardingComplete = false,
         )
     }
 
@@ -238,6 +239,7 @@ class StoreTest {
         assertFalse(out.features.fasting)
         assertTrue(out.features.weighing)
         assertFalse(out.features.calories)
+        assertFalse(out.onboardingComplete)
         assertFalse(out.weekBudget.present)
 
         val updated = settings.copy(
@@ -270,6 +272,7 @@ class StoreTest {
         )
         val json = settingsToJson(s)
         assertTrue(json.contains("\"version\":1"))
+        assertTrue(json.contains("\"onboarding_complete\":false"))
         assertTrue(json.contains("\"birth_date\":\"1995-04-10\""))
         assertTrue(json.contains("\"sex\":\"male\""))
         assertTrue(json.contains("\"activity\":\"moderate\""))
@@ -291,6 +294,7 @@ class StoreTest {
         assertFalse(parsed.features.fasting)
         assertTrue(parsed.features.weighing)
         assertFalse(parsed.features.calories)
+        assertFalse(parsed.onboardingComplete)
         val exact = assertNotNull(settingsFromJson("{\"round_calories_up\":false}"))
         assertFalse(exact.roundCaloriesUp)
         val defaults = assertNotNull(settingsFromJson("{}"))
@@ -300,12 +304,17 @@ class StoreTest {
         assertTrue(defaults.features.fasting)
         assertTrue(defaults.features.weighing)
         assertTrue(defaults.features.calories)
+        assertTrue(defaults.onboardingComplete)
         val legacy = assertNotNull(
             settingsFromJson("{\"version\":1,\"round_calories_up\":false}"),
         )
         assertTrue(legacy.features.fasting)
         assertTrue(legacy.features.weighing)
         assertTrue(legacy.features.calories)
+        assertTrue(legacy.onboardingComplete)
+        assertFalse(
+            assertNotNull(settingsFromJson("{\"onboarding_complete\":false}")).onboardingComplete,
+        )
         val partial = assertNotNull(
             settingsFromJson("{\"features\":{\"fasting\":false}}"),
         )
@@ -325,6 +334,35 @@ class StoreTest {
         assertNull(settingsFromJson("{\"version\":\"1\"}"))
         assertNull(settingsFromJson("not json"))
         assertNull(settingsFromJson("[]"))
+    }
+
+    @Test
+    fun clearDataScopes() {
+        val store = memoryStore()
+        store.saveSettings(sampleSettings())
+        store.insertMeal(sampleMeal())
+        store.insertWeight(sampleWeight())
+        store.insertFast(sampleFast())
+        store.insertMood(sampleMood())
+
+        assertEquals(StoreStatus.OK, store.clearData(includeSettings = false))
+        assertTrue(store.meals().items.isEmpty())
+        assertTrue(store.weights().items.isEmpty())
+        assertTrue(store.fasts().items.isEmpty())
+        assertTrue(store.moods().items.isEmpty())
+        val kept = store.loadSettings()
+        assertEquals(StoreStatus.OK, kept.status)
+        assertTrue(kept.found)
+        assertEquals(18 * 60, kept.settings!!.fast.targetMin)
+
+        store.insertMeal(sampleMeal())
+        assertEquals(StoreStatus.OK, store.clearData(includeSettings = true))
+        assertTrue(store.meals().items.isEmpty())
+        val gone = store.loadSettings()
+        assertEquals(StoreStatus.OK, gone.status)
+        assertFalse(gone.found)
+        assertNull(gone.settings)
+        store.close()
     }
 
     @Test

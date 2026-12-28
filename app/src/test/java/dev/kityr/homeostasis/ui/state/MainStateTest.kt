@@ -942,6 +942,48 @@ class MainStateTest {
     }
 
     @Test
+    fun dataResetRequiresTypedConfirmationAndSupportsScopes() {
+        val store = memoryStore()
+        val custom = Settings.default().copy(
+            profile = Settings.default().profile.copy(heightCm = 182.0),
+            onboardingComplete = true,
+        )
+        store.saveSettings(custom)
+        store.insertMeal(Meal.manual(now, 500))
+        store.insertWeight(WeightEntry(at = now, kg = 80.0))
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+
+        state.dataReset()
+        assertEquals("type RESET to confirm data reset", state.state.value.settingsForm!!.dataStatus)
+        assertEquals(1, store.meals().items.size)
+        assertEquals(1, store.weights().items.size)
+
+        state.settingsSetResetRecordsOnly(true)
+        state.settingsUpdateField(SettingsField.RESET_CONFIRM, "RESET")
+        state.dataReset()
+        val afterRecords = state.state.value
+        assertEquals("records cleared", afterRecords.settingsForm!!.dataStatus)
+        assertTrue(afterRecords.meals.isEmpty())
+        assertTrue(afterRecords.weights.isEmpty())
+        assertTrue(afterRecords.fasts.isEmpty())
+        assertEquals(182.0, afterRecords.settings.profile.heightCm, 1e-6)
+        assertEquals(true, store.loadSettings().settings!!.onboardingComplete)
+
+        store.insertMeal(Meal.manual(now, 700))
+        state.settingsSetResetRecordsOnly(false)
+        state.settingsUpdateField(SettingsField.RESET_CONFIRM, "RESET")
+        state.dataReset()
+        val afterAll = state.state.value
+        assertTrue(afterAll.meals.isEmpty())
+        assertFalse(afterAll.settings.onboardingComplete)
+        assertEquals(ScreenKind.DASHBOARD, afterAll.screen)
+        val loaded = store.loadSettings()
+        assertEquals(StoreStatus.OK, loaded.status)
+        assertFalse(loaded.found)
+    }
+
+    @Test
     fun unusedHelpersCompile() {
         val date = LocalDate.of(2026, 1, 1)
         assertEquals(2026, date.year)

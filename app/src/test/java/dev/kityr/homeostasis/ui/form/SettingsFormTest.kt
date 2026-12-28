@@ -243,6 +243,20 @@ class SettingsFormTest {
     }
 
     @Test
+    fun resetConfirmationRequiresTextAndClearsOnScopeChange() {
+        var form = form()
+        assertFalse(form.resetConfirmed())
+        form = form.replaceFieldText(SettingsField.RESET_CONFIRM, "reset")
+        assertFalse(form.resetConfirmed())
+        form = form.replaceFieldText(SettingsField.RESET_CONFIRM, "RESET")
+        assertTrue(form.resetConfirmed())
+        form = form.setResetRecordsOnly(true)
+        assertTrue(form.resetRecordsOnly)
+        assertEquals("", form.fieldText(SettingsField.RESET_CONFIRM))
+        assertFalse(form.resetConfirmed())
+    }
+
+    @Test
     fun healthTogglesAndStatus() {
         val current = Settings.default()
         val form = SettingsForm.open(current)

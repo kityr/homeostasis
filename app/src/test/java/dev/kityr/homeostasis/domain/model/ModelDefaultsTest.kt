@@ -60,6 +60,7 @@ class ModelDefaultsTest {
         assertTrue(s.features.fasting)
         assertTrue(s.features.weighing)
         assertTrue(s.features.calories)
+        assertTrue(s.onboardingComplete)
     }
 
     @Test

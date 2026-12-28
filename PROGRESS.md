@@ -280,7 +280,14 @@ specified in `SPEC.md`.
   view/history/stats degradation, and UI hide/show coverage. No golden changed.
 - Tests green: 186 JVM, 39 instrumented on Pixel 7 (incl. 9 goldens), lint
   (0 errors, 15 pre-existing warnings).
-- Remaining in R3: **F8** guarded data reset, **F1/F9** onboarding flow.
+- **F8 complete:** added `Store.clearData(includeSettings)` (transactional
+  delete of records and optionally the settings row), Settings Data reset
+  controls with `records only` / `everything` scope chips and a typed `RESET`
+  confirmation field, and `MainState.dataReset()` guards. Records-only reloads
+  empty views while keeping settings; everything clears settings/state and
+  marks onboarding incomplete. Added store/state/form/UI tests and settings
+  `onboarding_complete` persistence (legacy JSON defaults true).
+- Remaining in R3: **F1/F9** onboarding flow.
 
 ### Release automation (complete)
 - Added `.github/workflows/release.yml`: tag-driven (`v<versionName>`),

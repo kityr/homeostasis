@@ -179,6 +179,7 @@ data class Settings(
     val weekBudget: WeekBudget,
     val roundCaloriesUp: Boolean = true,
     val features: FeatureToggles = FeatureToggles(),
+    val onboardingComplete: Boolean = true,
 ) {
     companion object {
         fun default(): Settings = Settings(
@@ -192,6 +193,7 @@ data class Settings(
             weekBudget = WeekBudget(),
             roundCaloriesUp = true,
             features = FeatureToggles.default(),
+            onboardingComplete = true,
         )
     }
 }

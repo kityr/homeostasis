@@ -118,7 +118,7 @@ weight-delete bug and pass on the fix.
 **Exit:** 179 JVM tests and 38 instrumented tests (all 9 goldens) green;
 settings field is additive (settings JSON version stays 1, backup v1 unchanged).
 
-### R3 — Feature toggles, onboarding, and reset (data-aware)
+### R3 — Feature toggles, onboarding, and reset (data-aware) (in progress)
 **Goal:** let the app be shaped to the user without losing data.
 
 - [x] **F5** Add feature toggles (fasting, weighing, calorie counting) to
@@ -130,10 +130,12 @@ settings field is additive (settings JSON version stays 1, backup v1 unchanged).
       mode and meal-derived fasts are hidden; without weighing, weight
       trend/goal/health weight sync are hidden and budget copy asks to enable
       weighing.
-- [ ] **F8** Data reset: guarded destructive action under the Data compartment
-      with typed/confirmed acknowledgement, clears DB records + settings (or
-      offers “records only”), then resets in-memory state and onboarding flag.
-      Add store tests and a confirmation UI test.
+- [x] **F8** Data reset: guarded destructive action under the Data compartment
+      with scope chips (`records only` / `everything`) and typed `RESET`
+      confirmation; store `clearData(includeSettings)` clears records and
+      optionally settings. Records-only keeps settings and reloads cleared
+      views; everything clears all data, resets state, and sets onboarding
+      incomplete. Added store, state, and confirmation UI tests.
 - [ ] **F1/F9** Onboarding flow: profile → active elements → fasting mode
       (meal log vs classic) → optional restore backup (JSON/Zero). Resolve
       ordering: restoring a backup can populate profile/settings, so either

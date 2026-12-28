@@ -47,6 +47,7 @@ private fun unitsString(units: Units) = if (units == Units.IMPERIAL) "imperial" 
 
 fun settingsJsonObject(settings: Settings): JsonObject = buildJsonObject {
         put("version", SETTINGS_VERSION)
+        put("onboarding_complete", settings.onboardingComplete)
         put(
             "profile",
             buildJsonObject {
@@ -219,6 +220,10 @@ fun settingsFromJson(text: String?): Settings? {
                 } ?: s.goal.basis,
             ),
         )
+    }
+
+    getBool(root, "onboarding_complete")?.let {
+        s = s.copy(onboardingComplete = it)
     }
 
     getString(root, "mode")?.let {

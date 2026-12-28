@@ -33,7 +33,8 @@ object SettingsField {
     const val AI_API_KEY = 8
     const val AI_MODEL = 9
     const val ZERO_PASSWORD = 10
-    const val COUNT = 11
+    const val RESET_CONFIRM = 11
+    const val COUNT = 12
 }
 
 data class SettingsSubmission(
@@ -50,6 +51,7 @@ data class SettingsForm(
     val status: String = "",
     val healthStatus: String = "",
     val dataStatus: String = "",
+    val resetRecordsOnly: Boolean = false,
 ) {
     fun fieldText(index: Int): String = fields.getOrElse(index) { "" }
 
@@ -73,6 +75,7 @@ data class SettingsForm(
             SettingsField.AI_API_KEY -> "VLM API KEY"
             SettingsField.AI_MODEL -> "VLM MODEL"
             SettingsField.ZERO_PASSWORD -> "ZERO PASSWORD"
+            SettingsField.RESET_CONFIRM -> "TYPE RESET TO CONFIRM"
             else -> ""
         }
     }
@@ -91,6 +94,7 @@ data class SettingsForm(
             SettingsField.AI_API_KEY -> "sk-..."
             SettingsField.AI_MODEL -> "gpt-4o-mini"
             SettingsField.ZERO_PASSWORD -> "optional zip password"
+            SettingsField.RESET_CONFIRM -> "RESET"
             else -> ""
         }
     }
@@ -102,6 +106,17 @@ data class SettingsForm(
     fun setHealthStatus(message: String): SettingsForm = copy(healthStatus = message)
 
     fun setDataStatus(message: String): SettingsForm = copy(dataStatus = message)
+
+    fun setResetRecordsOnly(recordsOnly: Boolean): SettingsForm {
+        if (resetRecordsOnly == recordsOnly) return this
+        return copy(
+            resetRecordsOnly = recordsOnly,
+            fields = fields.toMutableList().also { it[SettingsField.RESET_CONFIRM] = "" },
+        )
+    }
+
+    fun resetConfirmed(): Boolean =
+        fieldText(SettingsField.RESET_CONFIRM).trim() == "RESET"
 
     fun clearFieldText(index: Int): SettingsForm {
         if (index !in 0 until SettingsField.COUNT || fieldText(index).isEmpty()) return this
@@ -449,6 +464,7 @@ data class SettingsForm(
         SettingsField.AI_API_KEY -> AI_API_KEY_MAX
         SettingsField.AI_MODEL -> AI_MODEL_MAX
         SettingsField.ZERO_PASSWORD -> 128
+        SettingsField.RESET_CONFIRM -> 32
         else -> SETTINGS_FIELD_TEXT_MAX - 1
     }
 
@@ -472,6 +488,7 @@ data class SettingsForm(
         next[SettingsField.AI_API_KEY] = draft.ai.apiKey
         next[SettingsField.AI_MODEL] = draft.ai.model
         next[SettingsField.ZERO_PASSWORD] = ""
+        next[SettingsField.RESET_CONFIRM] = ""
         return copy(fields = next)
     }
 }
