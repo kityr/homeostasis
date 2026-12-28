@@ -1,16 +1,24 @@
 # Releasing
 
-Releases are tag-driven: pushing a tag `v<versionName>` runs
-`.github/workflows/release.yml`, which validates the tag against
-`appVersionName` in `app/build.gradle.kts`, runs tests/lint, builds the
-minified signed release APK, and attaches these assets to a GitHub Release:
+Releases are driven by `.github/workflows/release.yml`. It prepares a release
+when either:
+
+- a version bump is pushed to `master` and the resulting tag
+  `v<versionName>` does not exist yet (automatic tag + GitHub Release), or
+- a tag `v<versionName>` is pushed (or `workflow_dispatch` is run from that
+  tag).
+
+The workflow validates `v<versionName>` against `appVersionName` in
+`app/build.gradle.kts`, runs tests/lint, builds the minified signed release
+APK, and attaches these assets to a GitHub Release:
 
 - `homeostasis-<version>.apk` (release-signed)
 - `homeostasis-<version>.apk.sha256`
 - `homeostasis-<version>-mapping.txt` (R8 mapping, when produced)
 
-Ordinary commits only run `ci.yml` (tests/lint/debug build); they do not
-publish releases.
+Ordinary commits whose version already has a tag only run `ci.yml`
+(tests/lint/debug build) and the release workflow's fast prepare check; they
+do not rebuild or publish releases.
 
 ## Signing
 
@@ -51,16 +59,21 @@ variables to Gradle; none of this is written into the repo.
 2. Run local checks and commit:
    `testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` (and
    connected/golden tests when UI changed).
-3. Tag and push:
-   ```sh
-   git tag -a v0.3.0 -m "v0.3.0"
-   git push origin v0.3.0
-   ```
-4. Watch the **Release** workflow; it creates the GitHub Release and assets.
+3. Push the commit to `master`. The Release workflow detects the untagged
+   version automatically and creates the `v<versionName>` tag, signed APK,
+   checksum, mapping, and GitHub Release.
+
+Manual tagging still works as a fallback:
+
+```sh
+git tag -a v0.4.0 -m "v0.4.0"
+git push origin v0.4.0
+```
 
 `workflow_dispatch` is also supported, but select the tag as the ref when
-running it manually. The workflow fails if the ref is not a tag or if
-`v<versionName>` does not match the tag.
+running it manually. Tag runs fail if the ref is not a tag or if
+`v<versionName>` does not match the tag. Automatic branch releases skip
+when the version tag already exists.
 
 ## Local signed build
 

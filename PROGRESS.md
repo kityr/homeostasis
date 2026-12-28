@@ -306,11 +306,13 @@ specified in `SPEC.md`.
   no golden screenshots changed.
 
 ### Release automation (complete)
-- Added `.github/workflows/release.yml`: tag-driven (`v<versionName>`),
-  validates tag against `appVersionName`, runs JVM tests/lint, builds the
-  minified release APK, verifies signature with `apksigner`, writes a SHA-256
-  checksum and R8 mapping, and creates/uploads a GitHub Release with generated
-  notes. `workflow_dispatch` supported when run from a tag ref.
+- Added `.github/workflows/release.yml`: originally tag-driven; now also
+  triggers from `master` pushes when `v<appVersionName>` is not yet tagged,
+  auto-creating the tag/GitHub Release from the version-bump commit. Tag
+  pushes and `workflow_dispatch` from a tag remain supported; validation
+  checks `appVersionName`, runs JVM tests/lint, builds the minified release
+  APK, verifies signature with `apksigner`, writes a SHA-256 checksum and R8
+  mapping, and creates/uploads a GitHub Release with generated notes.
 - Generated a dedicated 4096-bit RSA release keystore at
   `~/.android/homeostasis-release.keystore` (alias `homeostasis`, PKCS12);
   credentials/env stored outside the repo at `~/.android/homeostasis-release.env`.
