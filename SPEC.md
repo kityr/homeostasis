@@ -180,6 +180,21 @@ Two modes, chosen in settings:
   nutrition write-back require calorie counting; weight read/write require
   weighing.
 
+### 3.10 Onboarding (first run)
+
+- Fresh installs (no stored settings, or `onboarding_complete: false`) launch
+  a four-step onboarding flow: profile (birth date, height, sex, activity,
+  units) → active features → fasting mode (meal-log/classic, with classic
+  fallback when calories are off) → optional restore backup (JSON/Zero).
+- Profile fields validate before advancing; final finish validates the full
+  settings document and persists `onboarding_complete: true`.
+- Backup restore in onboarding is two-tap confirmed because it replaces
+  records and settings, then prefills the remaining settings from the backup;
+  Zero import merges records and supports the encrypted-export password retry.
+- `skip setup` saves the current draft with onboarding complete. Settings Data
+  has a `setup wizard` action to revisit onboarding; in revisit mode the first
+  step offers `cancel` and leaves saved settings untouched.
+
 ---
 
 ## 4. Algorithms & calculation rules

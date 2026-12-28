@@ -38,6 +38,8 @@ import dev.kityr.homeostasis.domain.view.viewFast
 import dev.kityr.homeostasis.domain.view.viewWeight
 import dev.kityr.homeostasis.ui.form.AiEstimateField
 import dev.kityr.homeostasis.ui.form.MealField
+import dev.kityr.homeostasis.ui.form.OnboardingForm
+import dev.kityr.homeostasis.ui.form.OnboardingStep
 import dev.kityr.homeostasis.ui.form.SHEET_FIELD_TEXT_MAX
 import dev.kityr.homeostasis.ui.form.SHEET_MAX_FIELDS
 import dev.kityr.homeostasis.ui.form.SettingsField
@@ -53,7 +55,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
-enum class ScreenKind { DASHBOARD, HISTORY, STATS, SETTINGS }
+enum class ScreenKind { DASHBOARD, HISTORY, STATS, SETTINGS, ONBOARDING }
 
 enum class HistoryTab { MEALS, WEIGHTS, FASTS }
 
@@ -137,6 +139,7 @@ data class UiState(
     val history: List<HistoryItem> = emptyList(),
     val historyTab: HistoryTab = HistoryTab.MEALS,
     val settingsForm: SettingsForm? = null,
+    val onboarding: OnboardingForm? = null,
     val sheet: SheetForm? = null,
     val storeVolatile: Boolean = false,
     val storeError: String = "",
@@ -170,6 +173,8 @@ class MainState(
 
     private var restoreConfirm = false
     private var zeroRetryBytes: ByteArray? = null
+    private var onboardingRestoreConfirm = false
+    private var onboardingZeroBytes: ByteArray? = null
     private var pickedAiImageDataUrl: String? = null
     private var aiRequestId = 0
 
@@ -186,11 +191,18 @@ class MainState(
         if (meals.status != StoreStatus.OK) error = store.lastError
         if (weights.status != StoreStatus.OK) error = store.lastError
         if (fasts.status != StoreStatus.OK) error = store.lastError
+        val onboarding = if (!settings.onboardingComplete) {
+            OnboardingForm.open(settings)
+        } else {
+            null
+        }
         _state.value = _state.value.copy(
             settings = settings,
             meals = meals.items,
             weights = weights.items,
             fasts = fasts.items,
+            onboarding = onboarding,
+            screen = if (onboarding != null) ScreenKind.ONBOARDING else _state.value.screen,
             storeError = error,
             storeVolatile = store.isVolatile,
         )
@@ -202,7 +214,7 @@ class MainState(
         if (loaded.status == StoreStatus.OK && loaded.found && loaded.settings != null) {
             return loaded.settings
         }
-        return Settings.default()
+        return Settings.default().copy(onboardingComplete = false)
     }
 
     private fun reloadData(): Boolean {
@@ -307,6 +319,7 @@ class MainState(
     }
 
     fun openScreen(screen: ScreenKind) {
+        if (_state.value.onboarding != null && screen != ScreenKind.ONBOARDING) return
         val leavingSettings = _state.value.screen == ScreenKind.SETTINGS &&
             screen != ScreenKind.SETTINGS
         if (leavingSettings) {
@@ -442,6 +455,311 @@ class MainState(
 
     fun cancelSettings() {
         openScreen(ScreenKind.DASHBOARD)
+    }
+
+    private fun updateOnboarding(transform: (OnboardingForm) -> OnboardingForm) {
+        val form = _state.value.onboarding ?: return
+        _state.value = _state.value.copy(onboarding = transform(form))
+    }
+
+    fun openOnboarding() {
+        val settings = _state.value.settings
+        onboardingRestoreConfirm = false
+        onboardingZeroBytes = null
+        restoreConfirm = false
+        zeroRetryBytes = null
+        _state.value = _state.value.copy(
+            screen = ScreenKind.ONBOARDING,
+            onboarding = OnboardingForm.open(settings, fromSettings = true),
+            settingsForm = null,
+        )
+    }
+
+    fun onboardingSetFocus(index: Int) =
+        updateOnboarding { it.copy(settingsForm = it.settingsForm.setFocus(index), error = "") }
+
+    fun onboardingUpdateField(index: Int, text: String) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.replaceFieldText(index, text),
+            error = "",
+        )
+    }
+
+    fun onboardingSetSex(sex: Sex) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setSex(sex),
+            error = "",
+        )
+    }
+
+    fun onboardingSetActivity(activity: ActivityLevel) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setActivity(activity),
+            error = "",
+        )
+    }
+
+    fun onboardingSetUnits(units: Units) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setUnits(units),
+            error = "",
+        )
+    }
+
+    fun onboardingSetFastingEnabled(enabled: Boolean) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setFastingEnabled(enabled),
+            error = "",
+        )
+    }
+
+    fun onboardingSetWeighingEnabled(enabled: Boolean) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setWeighingEnabled(enabled),
+            error = "",
+        )
+    }
+
+    fun onboardingSetCaloriesEnabled(enabled: Boolean) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setCaloriesEnabled(enabled),
+            error = "",
+        )
+    }
+
+    fun onboardingSetMode(mode: FastMode) = updateOnboarding { form ->
+        form.copy(
+            settingsForm = form.settingsForm.setMode(mode),
+            error = "",
+        )
+    }
+
+    fun onboardingSetZeroPassword(text: String) =
+        updateOnboarding { it.setZeroPassword(text) }
+
+    fun onboardingNext() {
+        val form = _state.value.onboarding ?: return
+        onboardingRestoreConfirm = false
+        when (form.step) {
+            OnboardingStep.PROFILE -> {
+                val submission = form.settingsForm.submit(nowProvider())
+                val updated = submission.settings
+                if (updated == null) {
+                    updateOnboarding {
+                        it.copy(settingsForm = submission.form, error = submission.form.error)
+                    }
+                    return
+                }
+                updateOnboarding {
+                    it.setStep(OnboardingStep.FEATURES).copy(
+                        settingsForm = submission.form.copy(draft = updated),
+                    )
+                }
+            }
+            OnboardingStep.FEATURES -> updateOnboarding {
+                it.setStep(OnboardingStep.FASTING)
+            }
+            OnboardingStep.FASTING -> updateOnboarding {
+                it.setStep(OnboardingStep.RESTORE)
+            }
+            OnboardingStep.RESTORE -> finishOnboarding()
+        }
+    }
+
+    fun onboardingBack() {
+        val form = _state.value.onboarding ?: return
+        onboardingRestoreConfirm = false
+        onboardingZeroBytes = null
+        updateOnboarding { it.previousStep() }
+    }
+
+    fun onboardingSecondary() {
+        val form = _state.value.onboarding ?: return
+        if (form.step == OnboardingStep.PROFILE) {
+            skipOnboarding()
+        } else {
+            onboardingBack()
+        }
+    }
+
+    fun skipOnboarding() {
+        val form = _state.value.onboarding ?: return
+        onboardingRestoreConfirm = false
+        onboardingZeroBytes = null
+        if (form.fromSettings) {
+            val current = _state.value.settings
+            _state.value = _state.value.copy(
+                onboarding = null,
+                screen = ScreenKind.SETTINGS,
+                settingsForm = SettingsForm.open(current)
+                    .setHealthStatus(initialHealthStatus()),
+            )
+            return
+        }
+        val settings = form.settingsForm.draft.copy(onboardingComplete = true)
+        if (store.saveSettings(settings) != StoreStatus.OK) {
+            updateOnboarding { it.setError("could not save settings") }
+            _state.value = _state.value.copy(storeError = store.lastError)
+            return
+        }
+        _state.value = _state.value.copy(
+            settings = settings,
+            onboarding = null,
+            settingsForm = null,
+            screen = ScreenKind.DASHBOARD,
+        )
+        refresh()
+    }
+
+    fun finishOnboarding(): Boolean {
+        val form = _state.value.onboarding ?: return false
+        val submission = form.settingsForm.submit(nowProvider())
+        val updated = submission.settings
+        if (updated == null) {
+            updateOnboarding {
+                it.copy(settingsForm = submission.form, error = submission.form.error)
+            }
+            return false
+        }
+        val saved = updated.copy(onboardingComplete = true)
+        if (store.saveSettings(saved) != StoreStatus.OK) {
+            updateOnboarding {
+                it.copy(settingsForm = submission.form, error = "could not save settings")
+            }
+            _state.value = _state.value.copy(storeError = store.lastError)
+            return false
+        }
+        onboardingRestoreConfirm = false
+        onboardingZeroBytes = null
+        val nextScreen = if (form.fromSettings) ScreenKind.SETTINGS else ScreenKind.DASHBOARD
+        val nextSettingsForm = if (form.fromSettings) {
+            SettingsForm.open(saved).setHealthStatus(initialHealthStatus())
+        } else {
+            null
+        }
+        _state.value = _state.value.copy(
+            settings = saved,
+            onboarding = null,
+            settingsForm = nextSettingsForm,
+            screen = nextScreen,
+        )
+        refresh()
+        return true
+    }
+
+    fun onboardingRestoreBackup() {
+        val form = _state.value.onboarding ?: return
+        onboardingZeroBytes = null
+        if (!onboardingRestoreConfirm) {
+            onboardingRestoreConfirm = true
+            updateOnboarding {
+                it.setStatus("tap restore backup again to replace records and settings")
+            }
+            return
+        }
+        onboardingRestoreConfirm = false
+        dataGateway.read(DataFileKind.JSON_BACKUP) { result ->
+            handleOnboardingBackupRead(result)
+        }
+    }
+
+    private fun handleOnboardingBackupRead(result: DataReadResult) {
+        when (result) {
+            is DataReadResult.Cancelled -> updateOnboarding { it.setStatus("cancelled") }
+            is DataReadResult.Error -> updateOnboarding {
+                it.setStatus(result.message.ifEmpty { "could not read selected file" })
+            }
+            is DataReadResult.Data -> performOnboardingBackupRestore(result.bytes)
+        }
+    }
+
+    private fun performOnboardingBackupRestore(bytes: ByteArray) {
+        val result = store.restoreBackup(String(bytes, Charsets.UTF_8))
+        if (result.status != StoreStatus.OK) {
+            updateOnboarding { it.setStatus("backup restore failed (invalid backup)") }
+            return
+        }
+        val loaded = store.loadSettings()
+        val restored = if (loaded.status == StoreStatus.OK && loaded.found &&
+            loaded.settings != null
+        ) {
+            loaded.settings
+        } else {
+            _state.value.onboarding?.settingsForm?.draft ?: Settings.default()
+        }
+        val next = restored.copy(onboardingComplete = false)
+        val fromSettings = _state.value.onboarding?.fromSettings == true
+        val summary = summarizeBackup("backup restored", result.summary)
+        _state.value = _state.value.copy(
+            settings = next,
+            onboarding = OnboardingForm.open(next, fromSettings = fromSettings).copy(
+                step = OnboardingStep.RESTORE,
+                status = summary,
+            ),
+            meals = emptyList(),
+            weights = emptyList(),
+            fasts = emptyList(),
+        )
+        reloadData()
+        refresh()
+    }
+
+    fun onboardingImportZero() {
+        val form = _state.value.onboarding ?: return
+        onboardingRestoreConfirm = false
+        val retry = onboardingZeroBytes
+        if (retry != null && form.zeroPassword.isNotEmpty()) {
+            performOnboardingZeroImport(retry)
+            return
+        }
+        onboardingZeroBytes = null
+        dataGateway.read(DataFileKind.ZERO_ZIP) { result ->
+            handleOnboardingZeroRead(result)
+        }
+    }
+
+    private fun handleOnboardingZeroRead(result: DataReadResult) {
+        when (result) {
+            is DataReadResult.Cancelled -> updateOnboarding { it.setStatus("cancelled") }
+            is DataReadResult.Error -> updateOnboarding {
+                it.setStatus(result.message.ifEmpty { "could not read selected file" })
+            }
+            is DataReadResult.Data -> performOnboardingZeroImport(result.bytes)
+        }
+    }
+
+    private fun performOnboardingZeroImport(bytes: ByteArray) {
+        val form = _state.value.onboarding ?: return
+        val password = form.zeroPassword.ifEmpty { null }
+        val imported = zeroImportZip(bytes, password)
+        if (imported.status != ZeroStatus.OK) {
+            onboardingZeroBytes = if (imported.status == ZeroStatus.ERR_PASSWORD_REQUIRED ||
+                imported.status == ZeroStatus.ERR_BAD_PASSWORD
+            ) {
+                bytes
+            } else {
+                null
+            }
+            updateOnboarding {
+                it.setStatus(zeroErrorText(imported.status, imported.error))
+            }
+            return
+        }
+        onboardingZeroBytes = null
+        val saved = store.importZero(imported.data)
+        if (saved.status != StoreStatus.OK) {
+            updateOnboarding { it.setStatus("could not save imported zero data") }
+            return
+        }
+        val summary = saved.summary
+        val message = "zero import: ${summary.fastsAdded} fasts, " +
+            "${summary.weightsAdded} weights, ${summary.moodsAdded} moods added " +
+            "(${summary.duplicatesSkipped} duplicates skipped)"
+        updateOnboarding {
+            it.copy(zeroPassword = "", status = message, error = "")
+        }
+        reloadData()
+        refresh()
     }
 
     fun setHistoryTab(tab: HistoryTab) {
@@ -689,6 +1007,8 @@ class MainState(
         }
         pickedAiImageDataUrl = null
         aiRequestId++
+        onboardingRestoreConfirm = false
+        onboardingZeroBytes = null
         if (keepSettings) {
             val settings = loadSettings()
             _state.value = _state.value.copy(
@@ -705,8 +1025,9 @@ class MainState(
             )
             refresh()
         } else {
+            val fresh = Settings.default().copy(onboardingComplete = false)
             _state.value = _state.value.copy(
-                settings = Settings.default().copy(onboardingComplete = false),
+                settings = fresh,
                 meals = emptyList(),
                 weights = emptyList(),
                 fasts = emptyList(),
@@ -714,7 +1035,8 @@ class MainState(
                 aiBusy = false,
                 aiStatus = "",
                 settingsForm = null,
-                screen = ScreenKind.DASHBOARD,
+                onboarding = OnboardingForm.open(fresh),
+                screen = ScreenKind.ONBOARDING,
                 historyTab = HistoryTab.MEALS,
             )
             refresh()

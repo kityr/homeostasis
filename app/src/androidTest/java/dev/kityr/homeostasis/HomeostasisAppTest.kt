@@ -67,6 +67,19 @@ class HomeostasisAppTest {
     private fun newState(gateway: DataFileGateway? = null): MainState {
         val store = Store.openInMemory(AndroidSqlDriverFactory)
         stores.add(store)
+        store.saveSettings(Settings.default())
+        val state = if (gateway == null) {
+            MainState(store, { fixedNow })
+        } else {
+            MainState(store, { fixedNow }, dataGateway = gateway)
+        }
+        state.load()
+        return state
+    }
+
+    private fun newOnboardingState(gateway: DataFileGateway? = null): MainState {
+        val store = Store.openInMemory(AndroidSqlDriverFactory)
+        stores.add(store)
         val state = if (gateway == null) {
             MainState(store, { fixedNow })
         } else {
@@ -79,6 +92,7 @@ class HomeostasisAppTest {
     private fun populatedState(): MainState {
         val store = Store.openInMemory(AndroidSqlDriverFactory)
         stores.add(store)
+        store.saveSettings(Settings.default())
         val day = 86_400_000L
         for (i in 0..5) {
             store.insertWeight(
@@ -309,6 +323,7 @@ class HomeostasisAppTest {
     fun settingsRestoreBackupTwoTap() {
         val store = Store.openInMemory(AndroidSqlDriverFactory)
         stores.add(store)
+        store.saveSettings(Settings.default())
         store.insertMeal(Meal.manual(fixedNow, 480).copy(description = "original"))
         val backup = store.exportBackup().second!!
         val gateway = FakeGateway(
@@ -365,6 +380,52 @@ class HomeostasisAppTest {
     }
 
     @Test
+    fun freshInstallOnboardingSavesAndShowsDashboard() {
+        val state = newOnboardingState()
+        setApp(state)
+        composeRule.onNodeWithTag("screen-onboarding").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 1 / 4")
+        composeRule.onNodeWithTag("onboarding-field-0").performTextClearance()
+        composeRule.onNodeWithTag("onboarding-field-0").performTextInput("1992-05-06")
+        composeRule.onNodeWithTag("onboarding-sex-female").performClick()
+        composeRule.onNodeWithTag("onboarding-next").performClick()
+        composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 2 / 4")
+        composeRule.onNodeWithTag("onboarding-feature-fasting").performClick()
+        composeRule.onNodeWithTag("onboarding-next").performClick()
+        composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 3 / 4")
+        composeRule.onNodeWithTag("onboarding-next").performClick()
+        composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 4 / 4")
+        composeRule.onNodeWithTag("onboarding-finish").performClick()
+        composeRule.onNodeWithTag("screen-onboarding").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
+        composeRule.onNodeWithText("FASTING").assertDoesNotExist()
+        composeRule.onNodeWithText("CALORIES").assertIsDisplayed()
+        val s = state.state.value
+        assertEquals(1992, s.settings.profile.birthDate.year)
+        assertEquals("female", s.settings.profile.sex.name.lowercase())
+        assertTrue(!s.settings.features.fasting)
+        assertTrue(s.settings.onboardingComplete)
+        assertNull(s.onboarding)
+    }
+
+    @Test
+    fun onboardingCanSkipAndBeRevisitedFromSettings() {
+        val state = newOnboardingState()
+        setApp(state)
+        composeRule.onNodeWithTag("onboarding-skip").performClick()
+        composeRule.onNodeWithTag("screen-onboarding").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
+        assertTrue(state.state.value.settings.onboardingComplete)
+
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("data-setup-wizard").performScrollTo().performClick()
+        composeRule.onNodeWithTag("screen-onboarding").assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding-cancel").performClick()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+        assertNull(state.state.value.onboarding)
+    }
+
+    @Test
     fun dataResetRequiresTypedConfirmation() {
         val state = populatedState()
         setApp(state)
@@ -383,6 +444,14 @@ class HomeostasisAppTest {
         assertTrue(state.state.value.meals.isEmpty())
         assertTrue(state.state.value.weights.isEmpty())
         assertTrue(state.state.value.fasts.isEmpty())
+
+        composeRule.onNodeWithTag("reset-scope-all").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-field-11").performScrollTo()
+            .performTextInput("RESET")
+        composeRule.onNodeWithTag("data-reset").performScrollTo().performClick()
+        composeRule.onNodeWithTag("screen-onboarding").assertIsDisplayed()
+        assertTrue(!state.state.value.settings.onboardingComplete)
+        assertNull(state.state.value.settingsForm)
     }
 
     @Test

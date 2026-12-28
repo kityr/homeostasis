@@ -20,6 +20,7 @@ import dev.kityr.homeostasis.data.store.Store
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastOrigin
 import dev.kityr.homeostasis.domain.model.Meal
+import dev.kityr.homeostasis.domain.model.Settings
 import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.ui.HomeostasisApp
@@ -35,6 +36,7 @@ fun screenshotPopulatedState(stores: MutableList<Store>): MainState {
     val fixedNow = Timestamp(SCREENSHOT_NOW_MS, 0)
     val store = Store.openInMemory(AndroidSqlDriverFactory)
     stores.add(store)
+    store.saveSettings(Settings.default())
     val day = 86_400_000L
     for (i in 0..5) {
         val at = Timestamp(fixedNow.epochMs - (6 - i) * day, 0)

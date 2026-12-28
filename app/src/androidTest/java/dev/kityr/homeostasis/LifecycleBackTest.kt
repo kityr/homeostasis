@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
+import dev.kityr.homeostasis.domain.model.Settings
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.ui.HomeostasisApp
 import dev.kityr.homeostasis.ui.state.MainState
@@ -31,6 +32,7 @@ class LifecycleBackTest {
 
     @Test
     fun backgroundResumePreservesSheetInputAndRefreshesClock() {
+        store.saveSettings(Settings.default())
         val state = MainState(store, { now })
         state.load()
         composeRule.setContent {

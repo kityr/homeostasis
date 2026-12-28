@@ -49,6 +49,7 @@ import dev.kityr.homeostasis.ui.components.SegmentedMeter
 import dev.kityr.homeostasis.ui.components.TuiButton
 import dev.kityr.homeostasis.ui.components.TuiCard
 import dev.kityr.homeostasis.ui.screens.HistoryScreen
+import dev.kityr.homeostasis.ui.screens.OnboardingScreen
 import dev.kityr.homeostasis.ui.screens.SettingsScreen
 import dev.kityr.homeostasis.ui.screens.StatsScreen
 import dev.kityr.homeostasis.ui.state.MainState
@@ -85,6 +86,8 @@ fun HomeostasisApp(mainState: MainState) {
     ) {
         if (state.sheet != null) {
             mainState.closeSheet()
+        } else if (state.screen == ScreenKind.ONBOARDING) {
+            mainState.onboardingSecondary()
         } else {
             mainState.openScreen(ScreenKind.DASHBOARD)
         }
@@ -104,9 +107,10 @@ fun HomeostasisApp(mainState: MainState) {
                     ScreenKind.HISTORY -> HistoryScreen(state, mainState)
                     ScreenKind.STATS -> StatsScreen(state)
                     ScreenKind.SETTINGS -> SettingsScreen(state, mainState)
+                    ScreenKind.ONBOARDING -> OnboardingScreen(state, mainState)
                 }
             }
-            if (state.sheet == null && !imeVisible) {
+            if (state.sheet == null && !imeVisible && state.screen != ScreenKind.ONBOARDING) {
                 BottomNav(state.screen, onSelect = mainState::openScreen)
             }
         }

@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R2 complete; R3 in progress (F5 done)** |
-| Unit tests | **186 green** (`testDebugUnitTest`)
+| Milestone | **M0–M8 complete; R1–R3 complete** |
+| Unit tests | **194 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 15 pre-existing warnings) |
-| UI tests | **39 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
+| UI tests | **42 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-28 (R3 F5: 186 JVM, 39 instrumented/goldens) |
+| Last verified | 2026-12-28 (R3: 194 JVM, 42 instrumented/goldens) |
 
 ## Milestones
 
@@ -259,7 +259,7 @@ specified in `SPEC.md`.
   (incl. 9 goldens); lint (0 errors, 15 pre-existing warnings) and
   assembleDebug green.
 
-### R3 — Feature toggles, onboarding, and reset (in progress)
+### R3 — Feature toggles, onboarding, and reset (complete)
 - **F5 complete:** added `FeatureToggles(fasting, weighing, calories)` to
   settings (`features: {fasting, weighing, calories}` in settings JSON, all
   default true for legacy docs/backups); Settings has a FEATURES compartment
@@ -287,7 +287,23 @@ specified in `SPEC.md`.
   empty views while keeping settings; everything clears settings/state and
   marks onboarding incomplete. Added store/state/form/UI tests and settings
   `onboarding_complete` persistence (legacy JSON defaults true).
-- Remaining in R3: **F1/F9** onboarding flow.
+- **F1/F9 complete:** fresh installs (no settings row or
+  `onboarding_complete: false`) open a four-step onboarding screen: profile
+  (birth date/height/sex/activity/units with validation) → features → fasting
+  mode (classic fallback when calories off) → optional restore backup/Zero
+  import. Finish validates and saves `onboarding_complete: true`; skip saves a
+  completed draft; Settings → Data → setup wizard reopens onboarding with
+  cancel support. Backup restore is two-tap confirmed and prefills restored
+  settings/data; Zero import merges with password retry. Full data reset now
+  returns to onboarding. Added `OnboardingForm`/`OnboardingScreen`, state and
+  UI tests for fresh onboarding, skip, revisit/cancel, backup restore, and
+  Zero password retry.
+- App version bumped to `0.4.0` (`20000400`); settings JSON stays version 1
+  (`onboarding_complete` additive, legacy/missing defaults true; fresh install
+  without a settings row starts false).
+- R3 verification: 194 JVM unit tests, 42 instrumented tests on Pixel 7
+  (incl. 9 goldens), lint (0 errors, 15 pre-existing warnings), debug build;
+  no golden screenshots changed.
 
 ### Release automation (complete)
 - Added `.github/workflows/release.yml`: tag-driven (`v<versionName>`),
@@ -311,18 +327,18 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R3 — feature toggles, onboarding, and reset in `ROADMAP.md` (F5 done;
-remaining F8 reset and F1/F9 onboarding). Latest release:
-`v0.3.0` (`Homeostasis v0.3.0` GitHub Release); cutover tag records the M8
-state. See `RELEASING.md` for the current release flow and `MIGRATION.md` for
-the historical cutover notes.
+R4 — insights and dashboard composition in `ROADMAP.md` (F4 stats, F12
+streak, F13 dashboard height pass). Current build is `0.4.0` (unreleased);
+latest published release remains `v0.3.0` (`Homeostasis v0.3.0` GitHub
+Release). See `RELEASING.md` for the release flow and `MIGRATION.md` for the
+historical cutover notes.
 
 ## Known caveats / deferred
 
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
   on the Pixel 7; release keeps `dev.kityr.homeostasis`, with versionCode
   derived from series `20000000 + major*10000 + minor*100 + patch` (current
-  `20000300`) to stay above the C app's `20000000`.
+  `20000400`) to stay above the C app's `20000000`.
 - Golden screenshots are bound to the Android font rasterizer/device class
   (generated on Pixel 7 API 37); use the 0.5% tolerance or regenerate via
   `ScreenshotCaptureTest` when the design changes.

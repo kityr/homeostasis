@@ -210,6 +210,12 @@ private fun DataCard(
             onClick = mainState::dataRestoreBackup,
             testTag = "data-restore-backup",
         )
+        TuiButton(
+            label = "setup wizard",
+            primary = false,
+            onClick = mainState::openOnboarding,
+            testTag = "data-setup-wizard",
+        )
         ChipSection("RESET DATA") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(

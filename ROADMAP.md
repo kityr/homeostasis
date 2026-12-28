@@ -118,7 +118,7 @@ weight-delete bug and pass on the fix.
 **Exit:** 179 JVM tests and 38 instrumented tests (all 9 goldens) green;
 settings field is additive (settings JSON version stays 1, backup v1 unchanged).
 
-### R3 — Feature toggles, onboarding, and reset (data-aware) (in progress)
+### R3 — Feature toggles, onboarding, and reset (data-aware) ✅
 **Goal:** let the app be shaped to the user without losing data.
 
 - [x] **F5** Add feature toggles (fasting, weighing, calorie counting) to
@@ -136,15 +136,20 @@ settings field is additive (settings JSON version stays 1, backup v1 unchanged).
       optionally settings. Records-only keeps settings and reloads cleared
       views; everything clears all data, resets state, and sets onboarding
       incomplete. Added store, state, and confirmation UI tests.
-- [ ] **F1/F9** Onboarding flow: profile → active elements → fasting mode
-      (meal log vs classic) → optional restore backup (JSON/Zero). Resolve
-      ordering: restoring a backup can populate profile/settings, so either
-      run restore first and prefill the rest, or confirm overwrite. Persist an
-      `onboarding_complete` flag (settings JSON default true for upgrades so
-      existing users are not shown onboarding).
-- [ ] Add domain/store tests for toggle defaults, reset, onboarding flag, and
-      backup round-trip of the new settings fields.
-- [ ] Update `SPEC.md` (settings/onboarding semantics), `PLAN.md`/`PROGRESS.md`.
+- [x] **F1/F9** Onboarding flow: four steps profile → active features →
+      fasting mode (meal-log/classic with classic fallback when calories are
+      off) → optional restore backup (JSON)/Zero import. Fresh installs with
+      no stored settings or `onboarding_complete: false` start onboarding;
+      legacy settings default the flag to true. Backup restore is two-tap
+      confirmed and prefills the remaining settings from the restored backup;
+      Zero import merges records with password retry. Skip saves the draft as
+      complete; Settings Data has a `setup wizard` entry for revisit/cancel.
+- [x] Added model/settings JSON/store/backup/form/MainState/domain tests for
+      toggle defaults, reset, onboarding flag, restore flows, and settings
+      round-trips; added UI coverage for fresh onboarding, skip/revisit, and
+      reset confirmation.
+- [x] Updated `SPEC.md`, `README.md`, `VERSIONING.md`, `AGENT.md`, and
+      `PROGRESS.md`; bumped app version to `0.4.0` (`20000400`).
 
 **Exit:** fresh install can onboard end-to-end; all three subsystems can be
 disabled independently; reset is confirm-gated and tested.
@@ -199,8 +204,10 @@ procedure.
   trend/goal/health weight and shows an enable-weighing budget hint.
 - **F7/F1:** exact compartment order and whether settings are auto-applied or
   remain explicit-save with a floating save bar.
-- **F9 ordering:** profile-first vs restore-backup-first; whether onboarding
-  can be skipped and revisited from settings.
+- **F9 ordering:** resolved — profile/features/fasting first, restore last
+  with explicit two-tap overwrite confirmation that prefills the remaining
+  settings; onboarding can be skipped and revisited from Settings → Data →
+  setup wizard.
 - **F14:** whether rounding applies to the displayed daily intake, the budget
   target, meal estimates only, or all of them; unit tests must lock the rule.
 - **F11 audit scope:** whether stale derived views also affect backup/Zero

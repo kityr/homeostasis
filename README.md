@@ -16,7 +16,9 @@ and [`ROADMAP.md`](ROADMAP.md).
   Health Connect, SAF, VLM Analysis HTTP/image flows, all screens and sheets,
   Lora + JetBrains Mono typography, adaptive launcher icon, and a dark
   splash/launch theme.
-- **Tests:** 179 JVM unit tests green; 38 instrumented tests green on Pixel 7
+- **R3 complete** — feature toggles (fasting/weighing/calories), guarded
+  data reset, and first-run onboarding with backup/Zero restore.
+- **Tests:** 194 JVM unit tests green; 42 instrumented tests green on Pixel 7
   (including 9 golden screenshot comparisons); lint, debug, and minified
   release builds green.
 - **Cutover:** release APK installed over the previous app on Pixel 7; device

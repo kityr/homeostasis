@@ -25,6 +25,7 @@ import dev.kityr.homeostasis.domain.view.viewCaloriesWithHealth
 import dev.kityr.homeostasis.ui.form.AiEstimateField
 import dev.kityr.homeostasis.ui.form.EditMealField
 import dev.kityr.homeostasis.ui.form.MealField
+import dev.kityr.homeostasis.ui.form.OnboardingStep
 import dev.kityr.homeostasis.ui.form.SettingsField
 import dev.kityr.homeostasis.ui.form.SheetKind
 import dev.kityr.homeostasis.ui.form.sheetFormOpenEditFast
@@ -46,7 +47,14 @@ class MainStateTest {
         healthService: HealthPlatformService = UnavailableHealthPlatformService,
         gateway: DataFileGateway = UnavailableDataFileGateway,
         imagePicker: ImagePickerGateway = UnavailableImagePickerGateway,
+        saveDefaultSettings: Boolean = true,
     ): MainState {
+        if (saveDefaultSettings) {
+            val loaded = store.loadSettings()
+            if (loaded.status == StoreStatus.OK && !loaded.found) {
+                store.saveSettings(Settings.default())
+            }
+        }
         val state = MainState(
             store,
             { now },
@@ -977,10 +985,154 @@ class MainStateTest {
         val afterAll = state.state.value
         assertTrue(afterAll.meals.isEmpty())
         assertFalse(afterAll.settings.onboardingComplete)
-        assertEquals(ScreenKind.DASHBOARD, afterAll.screen)
+        assertEquals(ScreenKind.ONBOARDING, afterAll.screen)
+        assertNotNull(afterAll.onboarding)
         val loaded = store.loadSettings()
         assertEquals(StoreStatus.OK, loaded.status)
         assertFalse(loaded.found)
+    }
+
+    @Test
+    fun freshInstallStartsOnboardingAndFinishes() {
+        val store = memoryStore()
+        val state = setup(store, saveDefaultSettings = false)
+        val initial = state.state.value
+        assertEquals(ScreenKind.ONBOARDING, initial.screen)
+        val onboarding = assertNotNull(initial.onboarding)
+        assertEquals(OnboardingStep.PROFILE, onboarding.step)
+        assertFalse(initial.settings.onboardingComplete)
+
+        state.onboardingUpdateField(SettingsField.BIRTH_DATE, "bad")
+        state.onboardingNext()
+        assertEquals(OnboardingStep.PROFILE, state.state.value.onboarding!!.step)
+        assertTrue(state.state.value.onboarding!!.error.contains("birth date"))
+
+        state.onboardingUpdateField(SettingsField.BIRTH_DATE, "1992-05-06")
+        state.onboardingSetSex(Sex.FEMALE)
+        state.onboardingSetUnits(Units.IMPERIAL)
+        state.onboardingNext()
+        assertEquals(OnboardingStep.FEATURES, state.state.value.onboarding!!.step)
+        state.onboardingSetFastingEnabled(false)
+        state.onboardingNext()
+        assertEquals(OnboardingStep.FASTING, state.state.value.onboarding!!.step)
+        state.onboardingNext()
+        assertEquals(OnboardingStep.RESTORE, state.state.value.onboarding!!.step)
+        assertTrue(state.finishOnboarding())
+
+        val done = state.state.value
+        assertEquals(ScreenKind.DASHBOARD, done.screen)
+        assertNull(done.onboarding)
+        assertTrue(done.settings.onboardingComplete)
+        assertFalse(done.settings.features.fasting)
+        assertEquals(Sex.FEMALE, done.settings.profile.sex)
+        assertEquals(Units.IMPERIAL, done.settings.units)
+        assertEquals(LocalDate.of(1992, 5, 6), done.settings.profile.birthDate)
+        val loaded = store.loadSettings()
+        assertEquals(StoreStatus.OK, loaded.status)
+        assertTrue(loaded.found)
+        assertTrue(loaded.settings!!.onboardingComplete)
+        assertEquals(1992, loaded.settings!!.profile.birthDate.year)
+    }
+
+    @Test
+    fun skipOnboardingSavesCompletion() {
+        val store = memoryStore()
+        val state = setup(store, saveDefaultSettings = false)
+        assertEquals(ScreenKind.ONBOARDING, state.state.value.screen)
+        state.onboardingSecondary()
+        val done = state.state.value
+        assertEquals(ScreenKind.DASHBOARD, done.screen)
+        assertNull(done.onboarding)
+        assertTrue(done.settings.onboardingComplete)
+        val loaded = store.loadSettings()
+        assertTrue(loaded.found)
+        assertTrue(loaded.settings!!.onboardingComplete)
+    }
+
+    @Test
+    fun onboardingRestoreBackupPrefillsAndConfirms() {
+        val source = memoryStore()
+        val base = Settings.default()
+        source.saveSettings(
+            base.copy(
+                profile = base.profile.copy(heightCm = 180.0),
+                features = base.features.copy(fasting = false),
+            ),
+        )
+        source.insertMeal(Meal.manual(now, 410).copy(description = "soup"))
+        val backup = assertNotNull(source.exportBackup().second)
+        source.close()
+
+        val gateway = FakeGateway()
+        gateway.nextRead = DataReadResult.Data("backup.json", backup.toByteArray())
+        val store = memoryStore()
+        val state = setup(store, gateway = gateway, saveDefaultSettings = false)
+        state.onboardingNext()
+        state.onboardingNext()
+        state.onboardingNext()
+        assertEquals(OnboardingStep.RESTORE, state.state.value.onboarding!!.step)
+
+        state.onboardingRestoreBackup()
+        assertEquals(0, gateway.readCount)
+        assertTrue(state.state.value.onboarding!!.status.startsWith("tap restore backup again"))
+        state.onboardingRestoreBackup()
+        assertEquals(1, gateway.readCount)
+        val restored = state.state.value
+        assertTrue(restored.onboarding!!.status.startsWith("backup restored: 1 meals"))
+        assertEquals(180.0, restored.onboarding!!.settingsForm.draft.profile.heightCm, 1e-6)
+        assertFalse(restored.onboarding!!.settingsForm.draft.features.fasting)
+        assertEquals(1, restored.meals.size)
+        assertTrue(state.finishOnboarding())
+        val done = state.state.value
+        assertEquals(ScreenKind.DASHBOARD, done.screen)
+        assertEquals(180.0, done.settings.profile.heightCm, 1e-6)
+        assertTrue(done.settings.onboardingComplete)
+        assertEquals(1, store.meals().items.size)
+        assertTrue(store.loadSettings().settings!!.onboardingComplete)
+    }
+
+    @Test
+    fun onboardingZeroImportPasswordRetry() {
+        val bytes = fixtureZeroZip()
+        val gateway = FakeGateway()
+        gateway.nextRead = DataReadResult.Data("zero.zip", bytes)
+        val store = memoryStore()
+        val state = setup(store, gateway = gateway, saveDefaultSettings = false)
+        state.onboardingNext()
+        state.onboardingNext()
+        state.onboardingNext()
+        state.onboardingImportZero()
+        assertEquals(1, gateway.readCount)
+        assertTrue(state.state.value.onboarding!!.status.contains("password protected"))
+        state.onboardingSetZeroPassword("wrong")
+        state.onboardingImportZero()
+        assertEquals(1, gateway.readCount)
+        assertEquals("incorrect zero password", state.state.value.onboarding!!.status)
+        state.onboardingSetZeroPassword("2adec0fb-bdb4-464f-a035-4890f358bf9c")
+        state.onboardingImportZero()
+        assertEquals(1, gateway.readCount)
+        assertTrue(state.state.value.onboarding!!.status.startsWith("zero import: 1052 fasts"))
+        assertEquals(1052, state.state.value.fasts.size)
+        assertTrue(state.finishOnboarding())
+        assertEquals(1052, store.fasts().items.size)
+        assertTrue(store.loadSettings().settings!!.onboardingComplete)
+    }
+
+    @Test
+    fun setupWizardCanBeRevisitedFromSettingsAndCancelled() {
+        val store = memoryStore()
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+        state.settingsSetSex(Sex.FEMALE)
+        state.openOnboarding()
+        assertEquals(ScreenKind.ONBOARDING, state.state.value.screen)
+        assertTrue(state.state.value.onboarding!!.fromSettings)
+        state.onboardingSetSex(Sex.MALE)
+        state.onboardingSecondary()
+        assertEquals(ScreenKind.SETTINGS, state.state.value.screen)
+        assertNull(state.state.value.onboarding)
+        assertNotNull(state.state.value.settingsForm)
+        assertEquals(Sex.MALE, state.state.value.settings.profile.sex)
     }
 
     @Test

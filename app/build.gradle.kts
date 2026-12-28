@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-val appVersionName = "0.3.0"
+val appVersionName = "0.4.0"
 val appVersionParts = appVersionName.split(".")
 require(appVersionParts.size == 3) { "versionName must be major.minor.patch" }
 val appVersionCode = 20_000_000 +
