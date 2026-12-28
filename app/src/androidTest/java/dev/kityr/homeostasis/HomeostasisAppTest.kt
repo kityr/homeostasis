@@ -365,6 +365,47 @@ class HomeostasisAppTest {
     }
 
     @Test
+    fun featureTogglesHideSectionsAcrossScreens() {
+        val state = populatedState()
+        setApp(state)
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("settings-feature-fasting").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-feature-weighing").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-feature-calories").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performClick()
+        composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-empty").assertIsDisplayed()
+        composeRule.onNodeWithText("FASTING").assertDoesNotExist()
+        composeRule.onNodeWithText("CALORIES").assertDoesNotExist()
+        composeRule.onNodeWithText("WEIGHT").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("nav-history").performClick()
+        composeRule.onNodeWithText("no features enabled").assertIsDisplayed()
+        composeRule.onNodeWithTag("history-add-meal").assertDoesNotExist()
+        composeRule.onNodeWithTag("history-tab-fasts").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("nav-stats").performClick()
+        composeRule.onNodeWithTag("stats-empty").assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-weight-chart").assertDoesNotExist()
+        composeRule.onNodeWithTag("stats-intake-bars").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithText("GOAL").assertDoesNotExist()
+        composeRule.onNodeWithText("HEALTH").assertDoesNotExist()
+        composeRule.onNodeWithText("CALORIES").assertDoesNotExist()
+        composeRule.onNodeWithText("FASTING").assertDoesNotExist()
+        composeRule.onNodeWithText("VLM ANALYSIS").assertDoesNotExist()
+        composeRule.onNodeWithText("DATA").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings-feature-calories").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-feature-weighing").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-save").performClick()
+        composeRule.onNodeWithTag("log-meal").assertIsDisplayed()
+        composeRule.onNodeWithTag("log-weigh-in").assertIsDisplayed()
+        composeRule.onNodeWithText("FASTING").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsFocusScrollsFocusedFieldWithKeyboard() {
         setApp(newState())
         composeRule.onNodeWithTag("nav-settings").performClick()

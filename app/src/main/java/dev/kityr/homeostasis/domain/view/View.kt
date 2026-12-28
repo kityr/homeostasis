@@ -119,10 +119,11 @@ fun viewFast(
 ): FastView {
     val targetMin = settings.fast.targetMin
     val thresholdMin = settings.fast.thresholdMin
-    val modeLabel = if (settings.mode == FastMode.CLASSIC) "CLASSIC" else "MEAL-LOG"
+    val effectiveMode = if (settings.features.calories) settings.mode else FastMode.CLASSIC
+    val modeLabel = if (effectiveMode == FastMode.CLASSIC) "CLASSIC" else "MEAL-LOG"
     val trailing = "${fmtRatioLabel(targetMin)} $MIDDLE_DOT $modeLabel"
 
-    if (settings.mode == FastMode.MEAL_LOG) {
+    if (effectiveMode == FastMode.MEAL_LOG) {
         val timer = mealLogTimer(meals, now, targetMin, thresholdMin)
         if (timer.kind == MealLogTimerKind.NO_MEALS) {
             return FastView(
@@ -307,7 +308,11 @@ fun viewCaloriesWithHealth(
         weekBalanceText = fmtSignedKcal(net)
     } else {
         weekProgress = 0.0
-        weekDetail = "log a weigh-in to set your budget"
+        weekDetail = if (settings.features.weighing) {
+            "log a weigh-in to set your budget"
+        } else {
+            "enable weighing to set your budget"
+        }
         weekBalanceText = EM_DASH
     }
 

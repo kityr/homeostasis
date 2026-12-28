@@ -53,6 +53,20 @@ class HistoryTest {
     }
 
     @Test
+    fun derivedFastsRequireCaloriesFeature() {
+        val settings = Settings.default().let {
+            it.copy(features = it.features.copy(calories = false))
+        }
+        val now = hts(2026, 3, 2, 12, 0)
+        val meals = listOf(
+            Meal.manual(hts(2026, 3, 1, 20, 0), 700),
+            Meal.manual(hts(2026, 3, 2, 8, 0), 500),
+        )
+        val items = historyBuild(settings, meals, emptyList(), emptyList(), now)
+        assertTrue(items.none { it.kind == HistoryItemKind.FAST_DERIVED })
+    }
+
+    @Test
     fun emptyAndOpenFast() {
         val settings = Settings.default()
         val now = hts(2026, 3, 2, 12, 0)

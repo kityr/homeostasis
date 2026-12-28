@@ -362,7 +362,11 @@ private fun computeIntakeStats(
     } else {
         weekTotal = "$intakeText kcal this week"
         weekBalance = EM_DASH
-        weekDetail = "log a weigh-in to set your budget"
+        weekDetail = if (settings.features.weighing) {
+            "log a weigh-in to set your budget"
+        } else {
+            "enable weighing to set your budget"
+        }
     }
 
     return StatsIntake(
@@ -389,7 +393,7 @@ private fun computeFastStats(
 ): StatsFast {
     val today = now.localDate
     var source: List<Fast> = fasts
-    if (fasts.isEmpty() && meals.isNotEmpty()) {
+    if (fasts.isEmpty() && settings.features.calories && meals.isNotEmpty()) {
         source = derivedFasts(meals, now, settings.fast.thresholdMin, settings.fast.targetMin)
     }
     if (source.isEmpty()) {

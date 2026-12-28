@@ -27,6 +27,7 @@ import dev.kityr.homeostasis.ui.state.HistoryTab
 import dev.kityr.homeostasis.domain.history.HistoryItem
 import dev.kityr.homeostasis.ui.state.UiState
 import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.enabledHistoryTabs
 import dev.kityr.homeostasis.ui.state.historyHasMore
 import dev.kityr.homeostasis.ui.state.historyVisible
 import dev.kityr.homeostasis.ui.theme.BodyStyle
@@ -38,8 +39,11 @@ import dev.kityr.homeostasis.ui.theme.WordmarkStyle
 @Composable
 fun HistoryScreen(state: UiState, mainState: MainState) {
     val scroll = rememberScrollState()
-    val visible = historyVisible(state.history, state.historyTab)
-    val hasMore = historyHasMore(state.history, state.historyTab)
+    val features = state.settings.features
+    val tabs = enabledHistoryTabs(features)
+    val activeTab = if (state.historyTab in tabs) state.historyTab else tabs.firstOrNull()
+    val visible = activeTab?.let { historyVisible(state.history, it) } ?: emptyList()
+    val hasMore = activeTab?.let { historyHasMore(state.history, it) } == true
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -61,50 +65,65 @@ fun HistoryScreen(state: UiState, mainState: MainState) {
         ) {
             Text("history", style = WordmarkStyle, color = HomeostasisColors.bright)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
-            ) {
-                TuiButton(
-                    label = "+ meal",
-                    primary = false,
-                    onClick = mainState::openAddMeal,
-                    modifier = Modifier.weight(1f),
-                    testTag = "history-add-meal",
-                )
-                TuiButton(
-                    label = "+ weigh-in",
-                    primary = false,
-                    onClick = mainState::openAddWeight,
-                    modifier = Modifier.weight(1f),
-                    testTag = "history-add-weight",
-                )
-                TuiButton(
-                    label = "+ add fast",
-                    primary = false,
-                    onClick = mainState::openAddFast,
-                    modifier = Modifier.weight(1f),
-                    testTag = "history-add-fast",
-                )
-            }
+            if (tabs.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+                ) {
+                    if (features.calories) {
+                        TuiButton(
+                            label = "+ meal",
+                            primary = false,
+                            onClick = mainState::openAddMeal,
+                            modifier = Modifier.weight(1f),
+                            testTag = "history-add-meal",
+                        )
+                    }
+                    if (features.weighing) {
+                        TuiButton(
+                            label = "+ weigh-in",
+                            primary = false,
+                            onClick = mainState::openAddWeight,
+                            modifier = Modifier.weight(1f),
+                            testTag = "history-add-weight",
+                        )
+                    }
+                    if (features.fasting) {
+                        TuiButton(
+                            label = "+ add fast",
+                            primary = false,
+                            onClick = mainState::openAddFast,
+                            modifier = Modifier.weight(1f),
+                            testTag = "history-add-fast",
+                        )
+                    }
+                }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HistoryTab.entries.forEach { tab ->
-                    val selected = tab == state.historyTab
-                    TuiChip(
-                        label = historyTabLabel(tab),
-                        selected = selected,
-                        onClick = { mainState.setHistoryTab(tab) },
-                        modifier = Modifier.weight(1f),
-                        testTag = "history-tab-${historyTabLabel(tab)}",
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = tab == activeTab
+                        TuiChip(
+                            label = historyTabLabel(tab),
+                            selected = selected,
+                            onClick = { mainState.setHistoryTab(tab) },
+                            modifier = Modifier.weight(1f),
+                            testTag = "history-tab-${historyTabLabel(tab)}",
+                        )
+                    }
                 }
             }
 
-            if (visible.isEmpty()) {
+            if (tabs.isEmpty()) {
+                Text(
+                    "no features enabled",
+                    style = BodyStyle,
+                    color = HomeostasisColors.muted,
+                    modifier = Modifier.testTag("history-empty"),
+                )
+            } else if (visible.isEmpty()) {
                 Text(
                     "no entries yet",
                     style = BodyStyle,

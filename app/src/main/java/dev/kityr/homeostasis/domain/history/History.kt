@@ -49,7 +49,7 @@ fun historyBuild(
     fasts: List<Fast>,
     now: Timestamp,
 ): List<HistoryItem> {
-    val derived = if (meals.isNotEmpty()) {
+    val derived = if (settings.features.calories && meals.isNotEmpty()) {
         derivedFasts(meals, now, settings.fast.thresholdMin, settings.fast.targetMin)
     } else {
         emptyList()

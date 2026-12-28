@@ -304,6 +304,23 @@ class ViewTest {
     }
 
     @Test
+    fun featureTogglesDegradeDerivedViews() {
+        val base = sampleSettings(FastMode.MEAL_LOG)
+        val now = ts(2026, 3, 2, 9, 0)
+        val meals = listOf(Meal.manual(ts(2026, 3, 1, 20, 0), 700))
+        val noCalories = base.copy(
+            features = base.features.copy(calories = false),
+        )
+        val fast = viewFast(noCalories, meals, emptyList(), now)
+        assertEquals("16:8 $MIDDLE_DOT CLASSIC", fast.trailing)
+        assertEquals("idle $MIDDLE_DOT no fasts yet", fast.status)
+
+        val noWeighing = base.copy(features = base.features.copy(weighing = false))
+        val calories = viewCalories(noWeighing, emptyList(), emptyList(), now)
+        assertEquals("enable weighing to set your budget", calories.weekDetail)
+    }
+
+    @Test
     fun unusedHelpersCompile() {
         assertEquals(1, kcal(1).kcal)
     }

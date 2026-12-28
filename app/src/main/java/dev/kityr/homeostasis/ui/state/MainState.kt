@@ -18,6 +18,7 @@ import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastMode
+import dev.kityr.homeostasis.domain.model.FeatureToggles
 import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
@@ -70,6 +71,15 @@ fun historyVisible(items: List<HistoryItem>, tab: HistoryTab): List<HistoryItem>
 
 fun historyHasMore(items: List<HistoryItem>, tab: HistoryTab): Boolean =
     items.count { historyMatchesTab(it, tab) } > HISTORY_MAX_VISIBLE
+
+fun enabledHistoryTabs(features: FeatureToggles): List<HistoryTab> = buildList {
+    if (features.calories) add(HistoryTab.MEALS)
+    if (features.weighing) add(HistoryTab.WEIGHTS)
+    if (features.fasting) add(HistoryTab.FASTS)
+}
+
+fun historyTabEnabled(features: FeatureToggles, tab: HistoryTab): Boolean =
+    tab in enabledHistoryTabs(features)
 
 private fun sameWeightDayAndKg(a: WeightEntry, b: WeightEntry): Boolean =
     a.at.localDate == b.at.localDate &&
@@ -219,15 +229,18 @@ class MainState(
         val now = nowProvider()
         var current = _state.value
         val settings = current.settings
-        if (settings.profile.healthConnect) healthService.refresh()
-        val activeCalories = if (settings.profile.healthConnect &&
+        val features = settings.features
+        val readActiveCalories = features.calories && settings.profile.healthConnect &&
             settings.health.readActiveCalories
-        ) {
+        val readWeight = features.weighing && settings.profile.healthConnect &&
+            settings.health.readWeight
+        if (readActiveCalories || readWeight) healthService.refresh()
+        val activeCalories = if (readActiveCalories) {
             healthService.activeCalories()
         } else {
             emptyList()
         }
-        val healthWeight = if (settings.profile.healthConnect && settings.health.readWeight) {
+        val healthWeight = if (readWeight) {
             healthService.latestWeight()
         } else {
             null
@@ -248,7 +261,7 @@ class MainState(
 
         var updatedSettings = settings
         val budget = caloriesView.weekBudget
-        if (caloriesView.hasWeekBudget && budget != null) {
+        if (features.calories && caloriesView.hasWeekBudget && budget != null) {
             val same = settings.weekBudget.present &&
                 settings.weekBudget.weekStart == budget.weekStart &&
                 settings.weekBudget.dailyBudgetKcal == budget.dailyBudgetKcal
@@ -306,6 +319,12 @@ class MainState(
                     .setHealthStatus(initialHealthStatus()),
             )
         }
+        if (screen == ScreenKind.HISTORY) {
+            val tabs = enabledHistoryTabs(next.settings.features)
+            if (tabs.isNotEmpty() && next.historyTab !in tabs) {
+                next = next.copy(historyTab = tabs.first())
+            }
+        }
         _state.value = next
     }
 
@@ -350,6 +369,15 @@ class MainState(
     fun settingsSetCalorieRounding(roundUp: Boolean) =
         updateSettings { it.setCalorieRounding(roundUp) }
 
+    fun settingsSetFastingEnabled(enabled: Boolean) =
+        updateSettings { it.setFastingEnabled(enabled) }
+
+    fun settingsSetWeighingEnabled(enabled: Boolean) =
+        updateSettings { it.setWeighingEnabled(enabled) }
+
+    fun settingsSetCaloriesEnabled(enabled: Boolean) =
+        updateSettings { it.setCaloriesEnabled(enabled) }
+
     fun settingsSetFastPreset(hours: Int) = updateSettings { it.setFastPreset(hours) }
 
     fun settingsApplyBmiPreset(bmiPreset: Double) = updateSettings { it.applyBmiPreset(bmiPreset) }
@@ -377,6 +405,7 @@ class MainState(
 
     fun testAiConnection() {
         val form = _state.value.settingsForm ?: return
+        if (!form.draft.features.calories) return
         val settings = form.aiSettings()
         updateSettings { it.setStatus("testing...") }
         aiTestService.testAsync(settings) { status ->
@@ -413,6 +442,7 @@ class MainState(
     }
 
     fun setHistoryTab(tab: HistoryTab) {
+        if (!historyTabEnabled(_state.value.settings.features, tab)) return
         _state.value = _state.value.copy(historyTab = tab)
     }
 
@@ -426,11 +456,18 @@ class MainState(
         if (item.recordId <= 0) return
         val current = _state.value
         when (item.kind) {
-            HistoryItemKind.MEAL -> current.meals.firstOrNull { it.id == item.recordId }?.let(::openEditMeal)
-            HistoryItemKind.WEIGHT -> current.weights.firstOrNull { it.id == item.recordId }
-                ?.let(::openEditWeight)
-            HistoryItemKind.FAST_STORED -> current.fasts.firstOrNull { it.id == item.recordId }
-                ?.let(::openEditFast)
+            HistoryItemKind.MEAL -> {
+                if (!current.settings.features.calories) return
+                current.meals.firstOrNull { it.id == item.recordId }?.let(::openEditMeal)
+            }
+            HistoryItemKind.WEIGHT -> {
+                if (!current.settings.features.weighing) return
+                current.weights.firstOrNull { it.id == item.recordId }?.let(::openEditWeight)
+            }
+            HistoryItemKind.FAST_STORED -> {
+                if (!current.settings.features.fasting) return
+                current.fasts.firstOrNull { it.id == item.recordId }?.let(::openEditFast)
+            }
             HistoryItemKind.FAST_DERIVED -> Unit
         }
     }
@@ -639,6 +676,7 @@ class MainState(
     }
 
     fun openLogMeal() {
+        if (!_state.value.settings.features.calories) return
         val units = _state.value.settings.units
         _state.value = _state.value.copy(
             sheet = sheetFormOpen(SheetKind.LOG_MEAL, units),
@@ -646,6 +684,7 @@ class MainState(
     }
 
     fun openLogWeighIn() {
+        if (!_state.value.settings.features.weighing) return
         val units = _state.value.settings.units
         _state.value = _state.value.copy(
             sheet = sheetFormOpen(SheetKind.LOG_WEIGH_IN, units),
@@ -653,6 +692,7 @@ class MainState(
     }
 
     fun openAiEstimate() {
+        if (!_state.value.settings.features.calories) return
         val units = _state.value.settings.units
         pickedAiImageDataUrl = null
         aiRequestId++
@@ -693,6 +733,7 @@ class MainState(
 
     fun openEditMeal(meal: Meal?) {
         val s = _state.value
+        if (!s.settings.features.calories) return
         _state.value = s.copy(
             sheet = sheetFormOpenEditMeal(meal, s.settings.units, nowProvider()),
         )
@@ -700,6 +741,7 @@ class MainState(
 
     fun openEditWeight(entry: WeightEntry?) {
         val s = _state.value
+        if (!s.settings.features.weighing) return
         _state.value = s.copy(
             sheet = sheetFormOpenEditWeight(entry, s.settings.units, nowProvider()),
         )
@@ -707,6 +749,7 @@ class MainState(
 
     fun openEditFast(fast: Fast?) {
         val s = _state.value
+        if (!s.settings.features.fasting) return
         _state.value = s.copy(
             sheet = sheetFormOpenEditFast(
                 fast,
@@ -745,6 +788,14 @@ class MainState(
     fun submitSheet(): Boolean {
         val sheet = _state.value.sheet ?: return false
         if (sheet.kind == SheetKind.NONE) return false
+        val features = _state.value.settings.features
+        val enabled = when (sheet.kind) {
+            SheetKind.LOG_MEAL, SheetKind.EDIT_MEAL, SheetKind.AI_ESTIMATE -> features.calories
+            SheetKind.LOG_WEIGH_IN, SheetKind.EDIT_WEIGHT -> features.weighing
+            SheetKind.EDIT_FAST -> features.fasting
+            SheetKind.NONE -> false
+        }
+        if (!enabled) return false
         val now = nowProvider()
         if (sheet.kind == SheetKind.AI_ESTIMATE) return submitAiEstimate(sheet, now)
         val outcome = sheet.submit(now)
@@ -792,10 +843,14 @@ class MainState(
         val settings = _state.value.settings
         if (settings.profile.healthConnect) {
             result.weight?.let { entry ->
-                if (settings.health.writeWeight) healthService.writeWeight(entry)
+                if (settings.features.weighing && settings.health.writeWeight) {
+                    healthService.writeWeight(entry)
+                }
             }
             result.meal?.let { meal ->
-                if (settings.health.writeNutrition) healthService.writeNutrition(meal)
+                if (settings.features.calories && settings.health.writeNutrition) {
+                    healthService.writeNutrition(meal)
+                }
             }
         }
         _state.value = _state.value.copy(sheet = null)

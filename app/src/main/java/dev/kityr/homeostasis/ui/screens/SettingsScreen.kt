@@ -91,12 +91,13 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
                 Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
 
                 ProfileCard(form, mainState, requesters)
+                FeaturesCard(form, mainState)
                 HealthCard(form, mainState)
-                GoalCard(form, mainState, requesters)
+                if (form.draft.features.weighing) GoalCard(form, mainState, requesters)
                 UnitsCard(form, mainState)
-                CaloriesCard(form, mainState)
-                FastingCard(form, mainState, requesters)
-                VlmCard(form, mainState, requesters)
+                if (form.draft.features.calories) CaloriesCard(form, mainState)
+                if (form.draft.features.fasting) FastingCard(form, mainState, requesters)
+                if (form.draft.features.calories) VlmCard(form, mainState, requesters)
                 DataCard(form, mainState, requesters)
                 Text(
                     "version ${BuildConfig.VERSION_NAME}",
@@ -263,13 +264,58 @@ private fun ProfileCard(
                 }
             }
         }
-        ChipSection("HEALTH PLATFORM") {
+        if (form.draft.features.calories || form.draft.features.weighing) {
+            ChipSection("HEALTH PLATFORM") {
+                TuiChip(
+                    label = if (form.draft.profile.healthConnect) "enabled" else "disabled",
+                    selected = form.draft.profile.healthConnect,
+                    onClick = mainState::settingsToggleHealth,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "settings-health-platform",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturesCard(form: SettingsForm, mainState: MainState) {
+    TuiCard(label = "FEATURES") {
+        Text(
+            "turn off parts you do not use; existing data is kept",
+            style = DetailStyle,
+            color = HomeostasisColors.muted,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             TuiChip(
-                label = if (form.draft.profile.healthConnect) "enabled" else "disabled",
-                selected = form.draft.profile.healthConnect,
-                onClick = mainState::settingsToggleHealth,
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "settings-health-platform",
+                label = "fasting",
+                selected = form.draft.features.fasting,
+                onClick = {
+                    mainState.settingsSetFastingEnabled(!form.draft.features.fasting)
+                },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-feature-fasting",
+            )
+            TuiChip(
+                label = "weighing",
+                selected = form.draft.features.weighing,
+                onClick = {
+                    mainState.settingsSetWeighingEnabled(!form.draft.features.weighing)
+                },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-feature-weighing",
+            )
+            TuiChip(
+                label = "calories",
+                selected = form.draft.features.calories,
+                onClick = {
+                    mainState.settingsSetCaloriesEnabled(!form.draft.features.calories)
+                },
+                modifier = Modifier.weight(1f),
+                testTag = "settings-feature-calories",
             )
         }
     }
@@ -294,6 +340,9 @@ private fun ActivityChip(
 
 @Composable
 private fun HealthCard(form: SettingsForm, mainState: MainState) {
+    val calories = form.draft.features.calories
+    val weighing = form.draft.features.weighing
+    if (!calories && !weighing) return
     TuiCard(label = "HEALTH") {
         if (form.healthStatus.isNotEmpty()) {
             Text(
@@ -305,43 +354,85 @@ private fun HealthCard(form: SettingsForm, mainState: MainState) {
         }
         ChipSection("PERMISSIONS & WRITE-BACK") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    HealthOptionChip(
-                        label = "read active",
-                        selected = form.draft.health.readActiveCalories,
-                        onClick = mainState::settingsToggleReadActive,
-                        modifier = Modifier.weight(1f),
-                        testTag = "health-read-active",
-                    )
-                    HealthOptionChip(
-                        label = "read weight",
-                        selected = form.draft.health.readWeight,
-                        onClick = mainState::settingsToggleReadWeight,
-                        modifier = Modifier.weight(1f),
-                        testTag = "health-read-weight",
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    HealthOptionChip(
-                        label = "write weight",
-                        selected = form.draft.health.writeWeight,
-                        onClick = mainState::settingsToggleWriteWeight,
-                        modifier = Modifier.weight(1f),
-                        testTag = "health-write-weight",
-                    )
-                    HealthOptionChip(
-                        label = "write nutrition",
-                        selected = form.draft.health.writeNutrition,
-                        onClick = mainState::settingsToggleWriteNutrition,
-                        modifier = Modifier.weight(1f),
-                        testTag = "health-write-nutrition",
-                    )
+                if (calories && weighing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HealthOptionChip(
+                            label = "read active",
+                            selected = form.draft.health.readActiveCalories,
+                            onClick = mainState::settingsToggleReadActive,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-read-active",
+                        )
+                        HealthOptionChip(
+                            label = "read weight",
+                            selected = form.draft.health.readWeight,
+                            onClick = mainState::settingsToggleReadWeight,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-read-weight",
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HealthOptionChip(
+                            label = "write weight",
+                            selected = form.draft.health.writeWeight,
+                            onClick = mainState::settingsToggleWriteWeight,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-write-weight",
+                        )
+                        HealthOptionChip(
+                            label = "write nutrition",
+                            selected = form.draft.health.writeNutrition,
+                            onClick = mainState::settingsToggleWriteNutrition,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-write-nutrition",
+                        )
+                    }
+                } else if (calories) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HealthOptionChip(
+                            label = "read active",
+                            selected = form.draft.health.readActiveCalories,
+                            onClick = mainState::settingsToggleReadActive,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-read-active",
+                        )
+                        HealthOptionChip(
+                            label = "write nutrition",
+                            selected = form.draft.health.writeNutrition,
+                            onClick = mainState::settingsToggleWriteNutrition,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-write-nutrition",
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HealthOptionChip(
+                            label = "read weight",
+                            selected = form.draft.health.readWeight,
+                            onClick = mainState::settingsToggleReadWeight,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-read-weight",
+                        )
+                        HealthOptionChip(
+                            label = "write weight",
+                            selected = form.draft.health.writeWeight,
+                            onClick = mainState::settingsToggleWriteWeight,
+                            modifier = Modifier.weight(1f),
+                            testTag = "health-write-weight",
+                        )
+                    }
                 }
             }
         }
@@ -501,23 +592,31 @@ private fun FastingCard(
     requesters: List<BringIntoViewRequester>,
 ) {
     TuiCard(label = "FASTING") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TuiChip(
-                label = "meal-log",
-                selected = form.draft.mode == FastMode.MEAL_LOG,
-                onClick = { mainState.settingsSetMode(FastMode.MEAL_LOG) },
-                modifier = Modifier.weight(1f),
-                testTag = "settings-mode-meal-log",
-            )
-            TuiChip(
-                label = "classic",
-                selected = form.draft.mode == FastMode.CLASSIC,
-                onClick = { mainState.settingsSetMode(FastMode.CLASSIC) },
-                modifier = Modifier.weight(1f),
-                testTag = "settings-mode-classic",
+        if (form.draft.features.calories) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TuiChip(
+                    label = "meal-log",
+                    selected = form.draft.mode == FastMode.MEAL_LOG,
+                    onClick = { mainState.settingsSetMode(FastMode.MEAL_LOG) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-mode-meal-log",
+                )
+                TuiChip(
+                    label = "classic",
+                    selected = form.draft.mode == FastMode.CLASSIC,
+                    onClick = { mainState.settingsSetMode(FastMode.CLASSIC) },
+                    modifier = Modifier.weight(1f),
+                    testTag = "settings-mode-classic",
+                )
+            }
+        } else {
+            Text(
+                "meal-log mode needs calories enabled; using classic",
+                style = DetailStyle,
+                color = HomeostasisColors.muted,
             )
         }
         ChipSection("TARGET PRESET") {

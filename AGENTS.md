@@ -68,7 +68,7 @@ architecture or workflow changes.
   save bar, calorie rounding setting (default round daily intake up to 100),
   affected goldens refreshed.
 - Active roadmap: `ROADMAP.md`, starting at **R3 — feature toggles, onboarding,
-  and reset**. Feedback items F1–F14 are tracked there with milestones and open
+  and reset**. Feedback items F1–F17 are tracked there with milestones and open
   decisions.
 
 ## Build, test, lint (this machine)

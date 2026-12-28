@@ -139,6 +139,15 @@ data class SettingsForm(
     fun setCalorieRounding(roundUp: Boolean): SettingsForm =
         copy(draft = draft.copy(roundCaloriesUp = roundUp))
 
+    fun setFastingEnabled(enabled: Boolean): SettingsForm =
+        copy(draft = draft.copy(features = draft.features.copy(fasting = enabled)))
+
+    fun setWeighingEnabled(enabled: Boolean): SettingsForm =
+        copy(draft = draft.copy(features = draft.features.copy(weighing = enabled)))
+
+    fun setCaloriesEnabled(enabled: Boolean): SettingsForm =
+        copy(draft = draft.copy(features = draft.features.copy(calories = enabled)))
+
     fun toggleHealthReadActive(): SettingsForm =
         copy(
             draft = draft.copy(
@@ -300,43 +309,52 @@ data class SettingsForm(
             return SettingsSubmission(setError("height looks out of range"), null)
         }
 
-        val targetDisplay = parseStrictDouble(fieldText(SettingsField.TARGET_WEIGHT))
-            ?: return SettingsSubmission(setError("target weight must be a number"), null)
-        val targetKg = units.weightToKg(targetDisplay)
-        if (!(targetKg >= 20.0 && targetKg <= 400.0)) {
-            return SettingsSubmission(setError("target weight looks out of range"), null)
+        var targetKg = next.goal.targetWeightKg
+        var rateKg = next.goal.rateKgPerWeek
+        var targetDate = next.goal.targetDate
+        if (next.features.weighing) {
+            val targetDisplay = parseStrictDouble(fieldText(SettingsField.TARGET_WEIGHT))
+                ?: return SettingsSubmission(setError("target weight must be a number"), null)
+            targetKg = units.weightToKg(targetDisplay)
+            if (!(targetKg >= 20.0 && targetKg <= 400.0)) {
+                return SettingsSubmission(setError("target weight looks out of range"), null)
+            }
+
+            val rateDisplay = parseStrictDouble(fieldText(SettingsField.RATE))
+                ?: return SettingsSubmission(setError("rate must be a number"), null)
+            rateKg = units.weightToKg(rateDisplay)
+            if (!(rateKg >= -5.0 && rateKg <= 5.0)) {
+                return SettingsSubmission(setError("rate must be between -5 and 5"), null)
+            }
+
+            targetDate = LocalDate.parse(fieldText(SettingsField.TARGET_DATE))
+                ?: return SettingsSubmission(setError("target date must be YYYY-MM-DD"), null)
         }
 
-        val rateDisplay = parseStrictDouble(fieldText(SettingsField.RATE))
-            ?: return SettingsSubmission(setError("rate must be a number"), null)
-        val rateKg = units.weightToKg(rateDisplay)
-        if (!(rateKg >= -5.0 && rateKg <= 5.0)) {
-            return SettingsSubmission(setError("rate must be between -5 and 5"), null)
-        }
-
-        val targetDate = LocalDate.parse(fieldText(SettingsField.TARGET_DATE))
-            ?: return SettingsSubmission(setError("target date must be YYYY-MM-DD"), null)
-
-        val targetHours = parseStrictDouble(fieldText(SettingsField.FAST_TARGET))
-            ?: return SettingsSubmission(setError("fast target must be a number"), null)
-        val thresholdHours = parseStrictDouble(fieldText(SettingsField.FAST_THRESHOLD))
-            ?: return SettingsSubmission(setError("fast threshold must be a number"), null)
-        if (targetHours <= 0.0 || targetHours > 24.0) {
-            return SettingsSubmission(setError("fast target must be between 0 and 24 h"), null)
-        }
-        if (thresholdHours <= 0.0 || thresholdHours > 24.0) {
-            return SettingsSubmission(
-                setError("fast threshold must be between 0 and 24 h"),
-                null,
-            )
-        }
-        if (thresholdHours > targetHours) {
-            return SettingsSubmission(setError("threshold cannot exceed target"), null)
-        }
-        val targetMin = cRound(targetHours * 60.0).toInt()
-        val thresholdMin = cRound(thresholdHours * 60.0).toInt()
-        if (targetMin == 0 || thresholdMin == 0) {
-            return SettingsSubmission(setError("fast durations must be at least 1 minute"), null)
+        var targetMin = next.fast.targetMin
+        var thresholdMin = next.fast.thresholdMin
+        if (next.features.fasting) {
+            val targetHours = parseStrictDouble(fieldText(SettingsField.FAST_TARGET))
+                ?: return SettingsSubmission(setError("fast target must be a number"), null)
+            val thresholdHours = parseStrictDouble(fieldText(SettingsField.FAST_THRESHOLD))
+                ?: return SettingsSubmission(setError("fast threshold must be a number"), null)
+            if (targetHours <= 0.0 || targetHours > 24.0) {
+                return SettingsSubmission(setError("fast target must be between 0 and 24 h"), null)
+            }
+            if (thresholdHours <= 0.0 || thresholdHours > 24.0) {
+                return SettingsSubmission(
+                    setError("fast threshold must be between 0 and 24 h"),
+                    null,
+                )
+            }
+            if (thresholdHours > targetHours) {
+                return SettingsSubmission(setError("threshold cannot exceed target"), null)
+            }
+            targetMin = cRound(targetHours * 60.0).toInt()
+            thresholdMin = cRound(thresholdHours * 60.0).toInt()
+            if (targetMin == 0 || thresholdMin == 0) {
+                return SettingsSubmission(setError("fast durations must be at least 1 minute"), null)
+            }
         }
 
         val updated = next.copy(
@@ -344,7 +362,7 @@ data class SettingsForm(
             goal = next.goal.copy(
                 targetWeightKg = targetKg,
                 rateKgPerWeek = rateKg,
-                targetDate = targetDate!!,
+                targetDate = targetDate,
             ),
             fast = next.fast.copy(targetMin = targetMin, thresholdMin = thresholdMin),
             ai = AiSettings(

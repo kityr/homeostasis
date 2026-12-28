@@ -29,6 +29,8 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 ### 4. AI → VLM analysis
 - **F2** — Remove the “image path” option from meal AI analysis.
 - **F3** — Rename “AI” to “VLM Analysis” in the UI.
+- **F15** — Make the VLM analysis description field a multi-line field rather
+  than a single line, so users can write more elaborate food descriptions.
 
 ### 5. Insights and dashboard composition
 - **F4** — More statistics for data nerds: quantiles, trends, etc. for fasts
@@ -47,6 +49,16 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 ### 7. Release engineering and versioning
 - **F6** — Add a GitHub remote, CI, and a build workflow/action.
 - **F10** — Set up versioning.
+
+### 8. Timer motion and feel
+- **F16** — When the fasting timer resets, visibly rewind it with a spring
+  (non-constant rewind velocity) instead of a constant-speed rewind.
+- **F17** — Add a moving line under/over the timer to illustrate time passing,
+  evoking the spinning-wheel meter under old counters, while keeping it a
+  thin line that fits the monochrome TUI aesthetic.
+
+> F15–F17 are appended from the second feedback round and are not yet
+> scheduled into a milestone.
 
 ## Milestones
 
@@ -109,15 +121,15 @@ settings field is additive (settings JSON version stays 1, backup v1 unchanged).
 ### R3 — Feature toggles, onboarding, and reset (data-aware)
 **Goal:** let the app be shaped to the user without losing data.
 
-- [ ] **F5** Add feature toggles (fasting, weighing, calorie counting) to
-      settings with a persisted settings-JSON shape (backward compatible
-      defaults: all enabled). Decide which subsystems are fully hideable vs
-      merely de-emphasized: dashboard cards, log buttons/sheets,
-      history tabs/items, stats sections, health sync, onboarding, and AI
-      entry points must all respect the toggle. Existing data is retained and
-      hidden, never deleted automatically. Without calories, budget/energy
-      outputs must degrade cleanly; without fasting, fasting-mode fields are
-      hidden; without weighing, weight-trend/health write-back is hidden.
+- [x] **F5** Add feature toggles (fasting, weighing, calorie counting) to
+      settings (`features: { fasting, weighing, calories }`, all default on
+      when absent from legacy JSON). Disabled features hide their dashboard
+      cards, log buttons/sheets, history tabs/items, stats sections, settings
+      compartments, health reads/write-back, and VLM entry points; existing
+      records are retained. Without calories, fasting falls back to classic
+      mode and meal-derived fasts are hidden; without weighing, weight
+      trend/goal/health weight sync are hidden and budget copy asks to enable
+      weighing.
 - [ ] **F8** Data reset: guarded destructive action under the Data compartment
       with typed/confirmed acknowledgement, clears DB records + settings (or
       offers “records only”), then resets in-memory state and onboarding flag.
@@ -179,9 +191,10 @@ procedure.
 
 ## Decisions to confirm before/while building
 
-- **F5 toggles:** hide-only vs also disable related health permissions/AI
-  actions; what happens to an active fast or goals when fasting/weight is
-  disabled.
+- **F5 toggles:** resolved — hide-only UI plus gated health reads/writes and
+  AI entry points; existing records retained; calories off falls back to
+  classic fasting and hides meal-derived fasts; weighing off hides
+  trend/goal/health weight and shows an enable-weighing budget hint.
 - **F7/F1:** exact compartment order and whether settings are auto-applied or
   remain explicit-save with a floating save bar.
 - **F9 ordering:** profile-first vs restore-backup-first; whether onboarding

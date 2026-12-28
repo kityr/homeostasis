@@ -7,6 +7,7 @@ import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.FastMode
 import dev.kityr.homeostasis.domain.model.FastSettings
+import dev.kityr.homeostasis.domain.model.FeatureToggles
 import dev.kityr.homeostasis.domain.model.Goal
 import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.HealthSettings
@@ -77,6 +78,14 @@ fun settingsJsonObject(settings: Settings): JsonObject = buildJsonObject {
         put("mode", modeString(settings.mode))
         put("units", unitsString(settings.units))
         put("round_calories_up", settings.roundCaloriesUp)
+        put(
+            "features",
+            buildJsonObject {
+                put("fasting", settings.features.fasting)
+                put("weighing", settings.features.weighing)
+                put("calories", settings.features.calories)
+            },
+        )
         put(
             "fast",
             buildJsonObject {
@@ -221,6 +230,17 @@ fun settingsFromJson(text: String?): Settings? {
 
     getBool(root, "round_calories_up")?.let {
         s = s.copy(roundCaloriesUp = it)
+    }
+
+    val features = root["features"] as? JsonObject
+    if (features != null) {
+        s = s.copy(
+            features = FeatureToggles(
+                fasting = getBool(features, "fasting") ?: s.features.fasting,
+                weighing = getBool(features, "weighing") ?: s.features.weighing,
+                calories = getBool(features, "calories") ?: s.features.calories,
+            ),
+        )
     }
 
     val fast = root["fast"] as? JsonObject

@@ -217,6 +217,32 @@ class SettingsFormTest {
     }
 
     @Test
+    fun featureTogglesDraftAndSubmit() {
+        val form = form()
+            .setFastingEnabled(false)
+            .setWeighingEnabled(false)
+            .setCaloriesEnabled(false)
+        assertFalse(form.draft.features.fasting)
+        assertFalse(form.draft.features.weighing)
+        assertFalse(form.draft.features.calories)
+        val result = form.submit(settingsNow())
+        val out = assertNotNull(result.settings)
+        assertFalse(out.features.fasting)
+        assertFalse(out.features.weighing)
+        assertFalse(out.features.calories)
+
+        val disabled = SettingsForm.open(Settings.default())
+            .clearAndType(SettingsField.TARGET_WEIGHT, "9999")
+            .clearAndType(SettingsField.FAST_TARGET, "0")
+            .setWeighingEnabled(false)
+            .setFastingEnabled(false)
+            .submit(settingsNow())
+        val preserved = assertNotNull(disabled.settings)
+        assertEquals(75.0, preserved.goal.targetWeightKg, 1e-6)
+        assertEquals(16 * 60, preserved.fast.targetMin)
+    }
+
+    @Test
     fun healthTogglesAndStatus() {
         val current = Settings.default()
         val form = SettingsForm.open(current)

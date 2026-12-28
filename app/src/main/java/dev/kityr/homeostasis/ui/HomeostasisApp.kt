@@ -110,22 +110,34 @@ fun HomeostasisApp(mainState: MainState) {
                 BottomNav(state.screen, onSelect = mainState::openScreen)
             }
         }
-        SheetOverlay(state.sheet, imeVisible, mainState, state.aiBusy)
+        SheetOverlay(
+            state.sheet,
+            imeVisible,
+            mainState,
+            state.aiBusy,
+            state.settings.features.calories,
+        )
     }
 }
 
 @Composable
 private fun DashboardScreen(state: UiState, mainState: MainState) {
-    val fastView = state.fastView ?: return
-    val calories = state.caloriesView ?: return
-    val weight = state.weightView ?: return
+    val fastView = state.fastView
+    val calories = state.caloriesView
+    val weight = state.weightView
+    val features = state.settings.features
     val scroll = rememberScrollState()
-    val hasChart = weight.chart.band.isNotEmpty() || weight.chart.trend.isNotEmpty()
+    val hasChart = weight?.chart?.band?.isNotEmpty() == true ||
+        weight?.chart?.trend?.isNotEmpty() == true
     val reveal by animateFloatAsState(
         targetValue = if (hasChart) 1f else 0f,
         animationSpec = tween(durationMillis = 260),
         label = "chartReveal",
     )
+    val showFasting = features.fasting && fastView != null
+    val showCalories = features.calories && calories != null
+    val showWeight = features.weighing && weight != null
+
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -153,92 +165,107 @@ private fun DashboardScreen(state: UiState, mainState: MainState) {
                 Text(state.clock, style = ClockStyle, color = HomeostasisColors.muted)
             }
 
-            TuiCard(label = "FASTING", trailing = fastView.trailing) {
-                Text(fastView.elapsed, style = FastBigStyle, color = HomeostasisColors.bright)
-                SegmentedMeter(progress = fastView.progress.toFloat())
-                Text(fastView.status, style = BodyStyle, color = HomeostasisColors.text)
-                Text(fastView.window, style = DetailStyle, color = HomeostasisColors.muted)
+            if (features.fasting) fastView?.let { view ->
+                TuiCard(label = "FASTING", trailing = view.trailing) {
+                    Text(view.elapsed, style = FastBigStyle, color = HomeostasisColors.bright)
+                    SegmentedMeter(progress = view.progress.toFloat())
+                    Text(view.status, style = BodyStyle, color = HomeostasisColors.text)
+                    Text(view.window, style = DetailStyle, color = HomeostasisColors.muted)
+                }
             }
 
-            TuiCard(label = "CALORIES", trailing = calories.trailing) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        calories.todayIntake,
-                        style = MetricBigStyle,
-                        color = HomeostasisColors.bright,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "/ ${calories.todayBudget} kcal today",
-                        style = DetailStyle,
-                        color = HomeostasisColors.muted,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                }
-                SegmentedMeter(progress = calories.todayProgress.toFloat())
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("weekly tracker", style = DetailStyle, color = HomeostasisColors.muted)
-                    Text(calories.weekBalance, style = BodyStyle, color = HomeostasisColors.text)
-                }
-                SegmentedMeter(progress = calories.weekProgress.toFloat())
-                Text(calories.weekDetail, style = DetailStyle, color = HomeostasisColors.muted)
-                TuiButton(
-                    label = "+ log meal",
-                    primary = true,
-                    onClick = mainState::openLogMeal,
-                    testTag = "log-meal",
-                )
-            }
-
-            TuiCard(label = "WEIGHT", trailing = weight.trailing) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
-                ) {
+            if (features.calories) calories?.let { view ->
+                TuiCard(label = "CALORIES", trailing = view.trailing) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            weight.current,
+                            view.todayIntake,
                             style = MetricBigStyle,
                             color = HomeostasisColors.bright,
                         )
-                        if (weight.current != EM_DASH) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                weight.trailing.lowercase(Locale.ROOT),
-                                style = DetailStyle,
-                                color = HomeostasisColors.muted,
-                                modifier = Modifier.padding(bottom = 4.dp),
-                            )
-                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "/ ${view.todayBudget} kcal today",
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
                     }
-                    Text(
-                        weight.goal,
-                        style = BodyStyle,
-                        color = HomeostasisColors.text,
-                        modifier = Modifier.padding(bottom = 4.dp),
+                    SegmentedMeter(progress = view.todayProgress.toFloat())
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("weekly tracker", style = DetailStyle, color = HomeostasisColors.muted)
+                        Text(view.weekBalance, style = BodyStyle, color = HomeostasisColors.text)
+                    }
+                    SegmentedMeter(progress = view.weekProgress.toFloat())
+                    Text(view.weekDetail, style = DetailStyle, color = HomeostasisColors.muted)
+                    TuiButton(
+                        label = "+ log meal",
+                        primary = true,
+                        onClick = mainState::openLogMeal,
+                        testTag = "log-meal",
                     )
                 }
-                PathChart(
-                    trend = weight.chart.trend,
-                    band = weight.chart.band,
-                    goal = weight.chart.goal,
-                    reveal = reveal,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(5f)
-                        .testTag("weight-chart"),
-                )
-                Text(weight.detail, style = DetailStyle, color = HomeostasisColors.muted)
-                TuiButton(
-                    label = "+ log weigh-in",
-                    primary = false,
-                    onClick = mainState::openLogWeighIn,
-                    testTag = "log-weigh-in",
+            }
+
+            if (features.weighing) weight?.let { view ->
+                TuiCard(label = "WEIGHT", trailing = view.trailing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                view.current,
+                                style = MetricBigStyle,
+                                color = HomeostasisColors.bright,
+                            )
+                            if (view.current != EM_DASH) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    view.trailing.lowercase(Locale.ROOT),
+                                    style = DetailStyle,
+                                    color = HomeostasisColors.muted,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            view.goal,
+                            style = BodyStyle,
+                            color = HomeostasisColors.text,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    PathChart(
+                        trend = view.chart.trend,
+                        band = view.chart.band,
+                        goal = view.chart.goal,
+                        reveal = reveal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(5f)
+                            .testTag("weight-chart"),
+                    )
+                    Text(view.detail, style = DetailStyle, color = HomeostasisColors.muted)
+                    TuiButton(
+                        label = "+ log weigh-in",
+                        primary = false,
+                        onClick = mainState::openLogWeighIn,
+                        testTag = "log-weigh-in",
+                    )
+                }
+            }
+
+            if (!showFasting && !showCalories && !showWeight) {
+                Text(
+                    "no features enabled",
+                    style = BodyStyle,
+                    color = HomeostasisColors.muted,
+                    modifier = Modifier.testTag("dashboard-empty"),
                 )
             }
         }

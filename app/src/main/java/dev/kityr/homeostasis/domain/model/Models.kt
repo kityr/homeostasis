@@ -158,6 +158,16 @@ data class WeekBudget(
     val dailyBudgetKcal: Double = 0.0,
 )
 
+data class FeatureToggles(
+    val fasting: Boolean = true,
+    val weighing: Boolean = true,
+    val calories: Boolean = true,
+) {
+    companion object {
+        fun default(): FeatureToggles = FeatureToggles()
+    }
+}
+
 data class Settings(
     val profile: Profile,
     val health: HealthSettings,
@@ -168,6 +178,7 @@ data class Settings(
     val ai: AiSettings,
     val weekBudget: WeekBudget,
     val roundCaloriesUp: Boolean = true,
+    val features: FeatureToggles = FeatureToggles(),
 ) {
     companion object {
         fun default(): Settings = Settings(
@@ -180,6 +191,7 @@ data class Settings(
             ai = AiSettings.default(),
             weekBudget = WeekBudget(),
             roundCaloriesUp = true,
+            features = FeatureToggles.default(),
         )
     }
 }

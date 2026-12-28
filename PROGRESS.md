@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R2 complete** |
-| Unit tests | **179 green** (`testDebugUnitTest`)
+| Milestone | **M0–M8 complete; R1–R2 complete; R3 in progress (F5 done)** |
+| Unit tests | **186 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
-| Lint | `:app:lintDebug` green (pre-existing version warnings only) |
-| UI tests | **38 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
+| Lint | `:app:lintDebug` green (0 errors, 15 pre-existing warnings) |
+| UI tests | **39 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-27 (R2: 179 JVM, 38 instrumented/goldens) |
+| Last verified | 2026-12-28 (R3 F5: 186 JVM, 39 instrumented/goldens) |
 
 ## Milestones
 
@@ -259,6 +259,29 @@ specified in `SPEC.md`.
   (incl. 9 goldens); lint (0 errors, 15 pre-existing warnings) and
   assembleDebug green.
 
+### R3 — Feature toggles, onboarding, and reset (in progress)
+- **F5 complete:** added `FeatureToggles(fasting, weighing, calories)` to
+  settings (`features: {fasting, weighing, calories}` in settings JSON, all
+  default true for legacy docs/backups); Settings has a FEATURES compartment
+  with three toggle chips and settings sections/health options adapt to the
+  draft toggles.
+- Disabled subsystems hide dashboard cards, log/add/edit actions and entry
+  sheets, history tabs/items and add buttons, stats cards, settings
+  compartments, health reads/write-back, and VLM settings/meal-sheet entry
+  points. Existing records stay in the store untouched. All-off renders an
+  explicit `no features enabled` state on dashboard/history/stats.
+- Clean combination behavior: with calories off, fasting falls back to classic
+  mode and meal-derived fasts disappear from history/stats; with weighing off,
+  weight trend/goal/health weight sync hide and budget prompts say to enable
+  weighing. Week-budget lock persistence is skipped when calories are off.
+- Tests: added model defaults, settings JSON/legacy defaults/partial toggles,
+  backup round-trip, form draft/submit (including hidden-field validation),
+  MainState persistence/action guards/health gating/data retention, domain
+  view/history/stats degradation, and UI hide/show coverage. No golden changed.
+- Tests green: 186 JVM, 39 instrumented on Pixel 7 (incl. 9 goldens), lint
+  (0 errors, 15 pre-existing warnings).
+- Remaining in R3: **F8** guarded data reset, **F1/F9** onboarding flow.
+
 ### Release automation (complete)
 - Added `.github/workflows/release.yml`: tag-driven (`v<versionName>`),
   validates tag against `appVersionName`, runs JVM tests/lint, builds the
@@ -281,7 +304,8 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R3 — feature toggles, onboarding, and reset in `ROADMAP.md`. Latest release:
+R3 — feature toggles, onboarding, and reset in `ROADMAP.md` (F5 done;
+remaining F8 reset and F1/F9 onboarding). Latest release:
 `v0.3.0` (`Homeostasis v0.3.0` GitHub Release); cutover tag records the M8
 state. See `RELEASING.md` for the current release flow and `MIGRATION.md` for
 the historical cutover notes.

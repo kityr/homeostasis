@@ -182,6 +182,27 @@ class StatsTest {
     }
 
     @Test
+    fun featureTogglesGateDerivedFastStatsAndBudgetPrompt() {
+        val base = statsSettings()
+        val now = stts(2026, 3, 2, 20, 0)
+        val meals = listOf(
+            Meal.manual(stts(2026, 3, 1, 20, 0), 700),
+            Meal.manual(stts(2026, 3, 2, 12, 0), 600),
+        )
+        val noCalories = base.copy(
+            features = base.features.copy(calories = false),
+        )
+        val stats = statsCompute(noCalories, meals, emptyList(), emptyList(), now)
+        assertFalse(stats.fasts.hasFasts)
+
+        val noWeighing = base.copy(
+            features = base.features.copy(weighing = false),
+        )
+        val intake = statsCompute(noWeighing, emptyList(), emptyList(), emptyList(), now)
+        assertEquals("enable weighing to set your budget", intake.intake.weekDetail)
+    }
+
+    @Test
     fun openFastExcludedFromFastStats() {
         val settings = statsSettings()
         val now = stts(2026, 3, 4, 20, 0)

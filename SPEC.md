@@ -140,6 +140,14 @@ Two modes, chosen in settings:
 
 ### 3.7 Settings (planned UI)
 
+- Features: enable/disable fasting, weighing, and calorie counting
+  independently (all default on). Disabled subsystems hide their dashboard
+  cards, entry actions/sheets, history tabs/items, stats sections, settings
+  compartments, health reads/write-back, and VLM entry points; stored records
+  are retained, never deleted. With calories disabled, fasting falls back to
+  classic mode and meal-derived fasts are hidden; with weighing disabled,
+  weight trend/goal/health weight sync are hidden and missing budget copy asks
+  to enable weighing.
 - Profile: birth date, sex, height, activity level, health-platform toggle.
 - Goal: target weight, rate or date (basis selectable), BMI-based weight
   presets (18.5 / 22 / 24.9), healthy weight range display.
@@ -164,6 +172,9 @@ Two modes, chosen in settings:
   store; read-only initially, write weight/nutrition later via setting toggles.
 - TDEE uses rolling mean of active calories when enabled and data exists
   (fallback chain in §4.2).
+- Health reads and writes only run for enabled features: active calories and
+  nutrition write-back require calorie counting; weight read/write require
+  weighing.
 
 ---
 
@@ -385,12 +396,14 @@ the stored offset; "today"/week boundaries use current device offset.
 | **MoodEntry** | `id`, `at`, `emotion: int`, `note?` |
 | **Profile** | `birth_date`, `sex: Male \| Female`, `height_cm`, `activity` (5 levels), `health_connect: bool` |
 | **Goal** | `target_weight_kg`, `rate_kg_per_week`, `target_date`, `basis: Rate \| Date` |
-| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `round_calories_up: bool`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }` (legacy key name for VLM settings), `week_budget?: { week_start, daily_budget_kcal }` |
+| **Settings** | `profile`, `goal`, `mode: Classic \| MealLog`, `units: Metric \| Imperial`, `round_calories_up: bool`, `features: { fasting, weighing, calories }`, `fast: { target_min, threshold_min }`, `ai: { base_url, api_key, model }` (legacy key name for VLM settings), `week_budget?: { week_start, daily_budget_kcal }` |
 
 Defaults: profile (1990-01-01, Male, 175 cm, Moderate, health off); goal
 (75 kg, −0.5 kg/week, 2026-12-31, Rate basis); mode MealLog; metric; calorie
-rounding up to 100 on; fast target 16 h, threshold 12 h; VLM (OpenAI base URL
-`https://api.openai.com/v1`, `gpt-4o-mini`, empty key).
+rounding up to 100 on; fasting/weighing/calories features all on; fast target
+16 h, threshold 12 h; VLM (OpenAI base URL `https://api.openai.com/v1`,
+`gpt-4o-mini`, empty key). Legacy settings JSON without `features` defaults all
+three toggles on.
 
 ### 5.2 Persistence expectations
 
@@ -535,6 +548,9 @@ nutrient fields optional). Prefill meal form; user edits/confirms before save.
   action, equal stretch.
 
 ### 7.3 Dashboard cards (top to bottom)
+
+Cards render only for enabled features (fasting, calories, weighing); if all
+three are disabled show a `no features enabled` placeholder.
 
 **1. Fasting card**
 - Label `FASTING`; trailing `16:8 · MEAL-LOG` or `16:8 · CLASSIC` (target

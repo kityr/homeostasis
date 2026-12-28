@@ -60,6 +60,7 @@ fun BoxScope.SheetOverlay(
     compact: Boolean,
     mainState: MainState,
     aiBusy: Boolean = false,
+    showAi: Boolean = true,
 ) {
     var lastSheet by remember { mutableStateOf<SheetForm?>(null) }
     if (sheet != null) lastSheet = sheet
@@ -69,7 +70,7 @@ fun BoxScope.SheetOverlay(
         exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 3 },
     ) {
         val display = sheet ?: lastSheet ?: return@AnimatedVisibility
-        SheetContent(display, compact, mainState, aiBusy)
+        SheetContent(display, compact, mainState, aiBusy, showAi)
     }
 }
 
@@ -79,6 +80,7 @@ private fun SheetContent(
     compact: Boolean,
     mainState: MainState,
     aiBusy: Boolean,
+    showAi: Boolean,
 ) {
     val margin = if (compact) 4.dp else HomeostasisDimens.pagePad
     val pad = if (compact) 8.dp else HomeostasisDimens.cardPad
@@ -163,7 +165,7 @@ private fun SheetContent(
                 )
             }
             TuiErrorLine(form.error, Modifier.testTag("sheet-error"))
-            if (form.kind == SheetKind.LOG_MEAL) {
+            if (form.kind == SheetKind.LOG_MEAL && showAi) {
                 TuiButton(
                     label = "VLM analysis",
                     primary = false,

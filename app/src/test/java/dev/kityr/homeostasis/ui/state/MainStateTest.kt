@@ -12,6 +12,7 @@ import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastMode
 import dev.kityr.homeostasis.domain.model.FastOrigin
+import dev.kityr.homeostasis.domain.model.FeatureToggles
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
 import dev.kityr.homeostasis.domain.model.Settings
@@ -850,6 +851,94 @@ class MainStateTest {
         unavailable.openAiEstimate()
         unavailable.pickAiImage()
         assertEquals("image picker unavailable", unavailable.state.value.sheet?.error)
+    }
+
+    @Test
+    fun featureTogglesPersistAndGateActions() {
+        val store = memoryStore()
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+        state.settingsSetFastingEnabled(false)
+        state.settingsSetWeighingEnabled(false)
+        state.settingsSetCaloriesEnabled(false)
+        assertTrue(state.submitSettings())
+
+        val s = state.state.value
+        assertFalse(s.settings.features.fasting)
+        assertFalse(s.settings.features.weighing)
+        assertFalse(s.settings.features.calories)
+        val loaded = assertNotNull(store.loadSettings().settings)
+        assertFalse(loaded.features.fasting)
+        assertFalse(loaded.features.weighing)
+        assertFalse(loaded.features.calories)
+
+        state.openLogMeal()
+        assertNull(state.state.value.sheet)
+        state.openLogWeighIn()
+        assertNull(state.state.value.sheet)
+        state.openAiEstimate()
+        assertNull(state.state.value.sheet)
+        state.openAddMeal()
+        assertNull(state.state.value.sheet)
+        state.openAddWeight()
+        assertNull(state.state.value.sheet)
+        state.openAddFast()
+        assertNull(state.state.value.sheet)
+
+        state.setHistoryTab(HistoryTab.FASTS)
+        assertEquals(HistoryTab.MEALS, state.state.value.historyTab)
+        state.openScreen(ScreenKind.HISTORY)
+        assertEquals(HistoryTab.MEALS, state.state.value.historyTab)
+    }
+
+    @Test
+    fun featureTogglesGateHealthAndPreserveData() {
+        val store = memoryStore()
+        val base = Settings.default()
+        val settings = base.copy(
+            profile = base.profile.copy(healthConnect = true),
+            health = base.health.copy(
+                readActiveCalories = true,
+                readWeight = true,
+                writeWeight = true,
+                writeNutrition = true,
+            ),
+            features = FeatureToggles(fasting = true, weighing = false, calories = false),
+        )
+        store.saveSettings(settings)
+        val mealId = store.insertMeal(Meal.manual(now, 500).copy(description = "kept")).id
+        val weightId = store.insertWeight(WeightEntry(at = now, kg = 80.0)).id
+        val fastId = store.insertFast(
+            Fast(
+                start = Timestamp(now.epochMs - 8 * 3_600_000L, 0),
+                end = now,
+                targetMin = 16 * 60,
+                origin = FastOrigin.MANUAL,
+            ),
+        ).id
+        val health = FakeHealthService(status = HealthPermissionStatus.GRANTED).apply {
+            active = listOf(ActiveCalorieDay(now.localDate, 400.0))
+            weight = WeightEntry(at = now, kg = 78.0)
+        }
+        val state = setup(store, healthService = health)
+        val s = state.state.value
+        assertTrue(s.activeCalories.isEmpty())
+        assertNull(s.healthWeight)
+        assertEquals(0, health.refreshCount)
+        assertFalse(s.settings.weekBudget.present)
+        assertFalse(assertNotNull(store.loadSettings().settings).weekBudget.present)
+
+        assertEquals(listOf(mealId), state.state.value.meals.map { it.id })
+        assertEquals(listOf(weightId), state.state.value.weights.map { it.id })
+        assertEquals(listOf(fastId), state.state.value.fasts.map { it.id })
+        assertEquals(1, store.meals().items.size)
+        assertEquals(1, store.weights().items.size)
+        assertEquals(1, store.fasts().items.size)
+
+        state.openScreen(ScreenKind.HISTORY)
+        assertEquals(HistoryTab.FASTS, state.state.value.historyTab)
+        state.setHistoryTab(HistoryTab.MEALS)
+        assertEquals(HistoryTab.FASTS, state.state.value.historyTab)
     }
 
     @Test

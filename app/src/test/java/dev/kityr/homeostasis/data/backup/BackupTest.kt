@@ -8,6 +8,7 @@ import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastMode
 import dev.kityr.homeostasis.domain.model.FastOrigin
+import dev.kityr.homeostasis.domain.model.FeatureToggles
 import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
@@ -40,6 +41,7 @@ class BackupTest {
             ),
             ai = base.ai.copy(apiKey = "secret", model = "test-model"),
             fast = base.fast.copy(targetMin = 18 * 60),
+            features = FeatureToggles(fasting = false, weighing = true, calories = false),
         )
     }
 
@@ -83,7 +85,9 @@ class BackupTest {
             a.fast.thresholdMin == b.fast.thresholdMin &&
             a.ai.baseUrl == b.ai.baseUrl &&
             a.ai.apiKey == b.ai.apiKey &&
-            a.ai.model == b.ai.model
+            a.ai.model == b.ai.model &&
+            a.roundCaloriesUp == b.roundCaloriesUp &&
+            a.features == b.features
     }
 
     private fun memoryStore() = Store.openInMemory(JdbcSqlDriverFactory)

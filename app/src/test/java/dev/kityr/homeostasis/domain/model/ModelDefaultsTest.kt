@@ -57,6 +57,17 @@ class ModelDefaultsTest {
         assertEquals(Units.METRIC, s.units)
         assertFalse(s.weekBudget.present)
         assertNull(s.weekBudget.weekStart)
+        assertTrue(s.features.fasting)
+        assertTrue(s.features.weighing)
+        assertTrue(s.features.calories)
+    }
+
+    @Test
+    fun featureToggleDefaults() {
+        val f = FeatureToggles.default()
+        assertTrue(f.fasting)
+        assertTrue(f.weighing)
+        assertTrue(f.calories)
     }
 
     @Test

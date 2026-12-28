@@ -6,6 +6,7 @@ import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastMode
 import dev.kityr.homeostasis.domain.model.FastOrigin
+import dev.kityr.homeostasis.domain.model.FeatureToggles
 import dev.kityr.homeostasis.domain.model.GoalBasis
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.MealSource
@@ -45,6 +46,7 @@ class StoreTest {
             ),
             ai = base.ai.copy(apiKey = "secret", model = "test-model"),
             fast = base.fast.copy(targetMin = 18 * 60),
+            features = FeatureToggles(fasting = false, weighing = true, calories = false),
         )
     }
 
@@ -233,6 +235,9 @@ class StoreTest {
         assertEquals(12 * 60, out.fast.thresholdMin)
         assertEquals(FastMode.MEAL_LOG, out.mode)
         assertEquals(Units.METRIC, out.units)
+        assertFalse(out.features.fasting)
+        assertTrue(out.features.weighing)
+        assertFalse(out.features.calories)
         assertFalse(out.weekBudget.present)
 
         val updated = settings.copy(
@@ -275,17 +280,46 @@ class StoreTest {
         assertTrue(json.contains("\"week_start\":\"2026-03-02\""))
         assertTrue(json.contains("\"daily_budget_kcal\":2050.0"))
         assertTrue(json.contains("\"round_calories_up\":true"))
+        assertTrue(
+            json.contains("\"features\":{\"fasting\":false,\"weighing\":true,\"calories\":false}"),
+        )
 
         val parsed = assertNotNull(settingsFromJson(json))
         assertEquals(18 * 60, parsed.fast.targetMin)
         assertTrue(parsed.weekBudget.present)
         assertTrue(parsed.roundCaloriesUp)
+        assertFalse(parsed.features.fasting)
+        assertTrue(parsed.features.weighing)
+        assertFalse(parsed.features.calories)
         val exact = assertNotNull(settingsFromJson("{\"round_calories_up\":false}"))
         assertFalse(exact.roundCaloriesUp)
         val defaults = assertNotNull(settingsFromJson("{}"))
         assertEquals(FastMode.MEAL_LOG, defaults.mode)
         assertEquals(175.0, defaults.profile.heightCm, 1e-6)
         assertTrue(defaults.roundCaloriesUp)
+        assertTrue(defaults.features.fasting)
+        assertTrue(defaults.features.weighing)
+        assertTrue(defaults.features.calories)
+        val legacy = assertNotNull(
+            settingsFromJson("{\"version\":1,\"round_calories_up\":false}"),
+        )
+        assertTrue(legacy.features.fasting)
+        assertTrue(legacy.features.weighing)
+        assertTrue(legacy.features.calories)
+        val partial = assertNotNull(
+            settingsFromJson("{\"features\":{\"fasting\":false}}"),
+        )
+        assertFalse(partial.features.fasting)
+        assertTrue(partial.features.weighing)
+        assertTrue(partial.features.calories)
+        val allOff = assertNotNull(
+            settingsFromJson(
+                "{\"features\":{\"fasting\":false,\"weighing\":false,\"calories\":false}}",
+            ),
+        )
+        assertFalse(allOff.features.fasting)
+        assertFalse(allOff.features.weighing)
+        assertFalse(allOff.features.calories)
         assertNotNull(settingsFromJson("{\"profile\":{\"height_cm\":180.0}}"))
         assertNull(settingsFromJson("{\"version\":2}"))
         assertNull(settingsFromJson("{\"version\":\"1\"}"))
