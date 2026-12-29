@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
@@ -209,6 +210,7 @@ fun TuiField(
     placeholder: String,
     focused: Boolean,
     numeric: Boolean,
+    multiline: Boolean = false,
     modifier: Modifier = Modifier,
     onFocus: () -> Unit = {},
     testTag: String? = null,
@@ -219,14 +221,23 @@ fun TuiField(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(HomeostasisDimens.controlHeight)
+                .then(
+                    if (multiline) {
+                        Modifier.heightIn(min = HomeostasisDimens.multilineFieldMinHeight)
+                    } else {
+                        Modifier.height(HomeostasisDimens.controlHeight)
+                    },
+                )
                 .background(HomeostasisColors.background)
                 .border(
                     HomeostasisDimens.borderWidth,
                     if (focused) HomeostasisColors.bright else HomeostasisColors.border,
                 )
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart,
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = if (multiline) 8.dp else 0.dp,
+                ),
+            contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
         ) {
             if (value.isEmpty()) {
                 Text(placeholder, style = InputStyle, color = HomeostasisColors.muted)
@@ -234,7 +245,9 @@ fun TuiField(
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                singleLine = true,
+                singleLine = !multiline,
+                minLines = if (multiline) 3 else 1,
+                maxLines = if (multiline) 6 else 1,
                 textStyle = InputStyle.copy(color = HomeostasisColors.text),
                 cursorBrush = SolidColor(HomeostasisColors.bright),
                 keyboardOptions = KeyboardOptions(

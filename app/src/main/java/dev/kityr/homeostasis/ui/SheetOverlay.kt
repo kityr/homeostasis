@@ -210,6 +210,7 @@ private fun SheetField(
         placeholder = form.fieldPlaceholder(index),
         focused = form.focus == index,
         numeric = form.fieldIsNumeric(index),
+        multiline = form.fieldIsMultiline(index),
         onFocus = { mainState.setSheetFocus(index) },
         modifier = modifier,
         testTag = "field-$index",

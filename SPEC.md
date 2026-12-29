@@ -133,7 +133,8 @@ Two modes, chosen in settings:
 - OpenAI-compatible chat-completions endpoint, configurable base URL, API key,
   model.
 - Text and/or picked image input (image downscaled to ≤ 1024 px JPEG before
-  sending; no typed image-path field).
+  sending; no typed image-path field). The description field is multi-line
+  (3–6 visible lines, newlines preserved) so elaborate meal descriptions fit.
 - Strict JSON response schema, lenient parse (fenced/embedded JSON accepted).
 - Result prefills an editable meal form; never auto-saved. Explicit offline /
   error states.
@@ -583,7 +584,9 @@ nutrient fields optional). Prefill meal form; user edits/confirms before save.
   outline, `text` color; selected = `bright` bg, `bg` text, `border` outline.
 - **Field**: uppercase 10 px muted label above 36 px input box (bg `bg`,
   border, radius 6 px) with 13 px text; placeholder in muted when empty;
-  numeric fields request numeric keyboard/input type.
+  numeric fields request numeric keyboard/input type. The multi-line variant
+  (used by the VLM description field) keeps the same style but grows to at
+  least 3 text lines with top-aligned text; other fields stay single-line.
 - **Action button**: 36 px height, radius 6 px; primary = `bright` bg / `bg`
   text; secondary = `surface-raised` bg / `text`; both 1 px border.
 - **Sheet**: centered overlay panel (width = min(screen−32 px, 380 px)),

@@ -1,5 +1,6 @@
 package dev.kityr.homeostasis
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
@@ -201,7 +203,9 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("sheet-title").assertTextContains("VLM ANALYSIS")
         composeRule.onNodeWithTag("field-1").assertDoesNotExist()
         composeRule.onNodeWithTag("sheet-pick-image").assertIsDisplayed()
-        composeRule.onNodeWithTag("field-0").performTextInput("lunch")
+        composeRule.onNodeWithTag("field-0").assertHeightIsAtLeast(45.dp)
+        composeRule.onNodeWithTag("field-0").performTextInput("chicken salad\nand coffee")
+        assertEquals("chicken salad\nand coffee", state.state.value.sheet?.fieldText(0))
         composeRule.onNodeWithTag("sheet-save").performClick()
         composeRule.onNodeWithText("offline:", substring = true).assertIsDisplayed()
     }

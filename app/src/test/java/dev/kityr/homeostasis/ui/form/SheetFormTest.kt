@@ -97,6 +97,42 @@ class SheetFormTest {
     }
 
     @Test
+    fun aiDescriptionIsMultiline() {
+        val ai = sheetFormOpen(SheetKind.AI_ESTIMATE, Units.METRIC)
+            .setFocus(AiEstimateField.DESCRIPTION)
+        assertTrue(ai.fieldIsMultiline(AiEstimateField.DESCRIPTION))
+        assertFalse(ai.fieldIsNumeric(AiEstimateField.DESCRIPTION))
+        val typed = ai.insertText("chicken salad\nand coffee")!!
+        assertEquals("chicken salad\nand coffee", typed.fieldText(AiEstimateField.DESCRIPTION))
+        assertEquals(
+            "chicken salad\nand coffee",
+            ai.replaceFieldText(AiEstimateField.DESCRIPTION, "chicken salad\r\nand coffee")
+                .fieldText(AiEstimateField.DESCRIPTION),
+        )
+
+        val meal = sheetFormOpen(SheetKind.LOG_MEAL, Units.METRIC)
+            .setFocus(MealField.DESCRIPTION)
+        assertFalse(meal.fieldIsMultiline(MealField.DESCRIPTION))
+        assertEquals(
+            "oatscoffee",
+            meal.insertText("oats\ncoffee")!!.fieldText(MealField.DESCRIPTION),
+        )
+
+        assertFalse(
+            sheetFormOpen(SheetKind.EDIT_MEAL, Units.METRIC)
+                .fieldIsMultiline(EditMealField.DESCRIPTION),
+        )
+        assertFalse(
+            sheetFormOpen(SheetKind.LOG_WEIGH_IN, Units.METRIC)
+                .fieldIsMultiline(WeightField.WEIGHT),
+        )
+        assertFalse(
+            sheetFormOpen(SheetKind.EDIT_FAST, Units.METRIC)
+                .fieldIsMultiline(EditFastField.TARGET_HOURS),
+        )
+    }
+
+    @Test
     fun backspaceAndFocus() {
         var form = sheetFormOpen(SheetKind.LOG_MEAL, Units.METRIC)
         form = form.setFocus(MealField.DESCRIPTION)

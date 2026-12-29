@@ -10,6 +10,7 @@ object HomeostasisDimens {
     val cardPad = 16.dp
     val cardGap = 12.dp
     val controlHeight = 48.dp
+    val multilineFieldMinHeight = 100.dp
     val chipHeight = 42.dp
     val navHeight = 58.dp
     val meterHeight = 6.dp

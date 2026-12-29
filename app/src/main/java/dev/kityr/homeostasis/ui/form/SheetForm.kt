@@ -123,6 +123,9 @@ data class SheetForm(
         SheetKind.NONE -> false
     }
 
+    fun fieldIsMultiline(index: Int): Boolean =
+        kind == SheetKind.AI_ESTIMATE && index == AiEstimateField.DESCRIPTION
+
     fun fieldLabel(index: Int): String = when (kind) {
         SheetKind.LOG_MEAL -> when (index) {
             MealField.KCAL -> "KCAL"
@@ -295,7 +298,18 @@ data class SheetForm(
             return builder.toString()
         }
         if (!fieldIsNumeric(index)) {
-            val cleaned = raw.filter { c -> !(c.code < 0x20 || c.code == 0x7F) }
+            val multiline = fieldIsMultiline(index)
+            val cleaned = buildString {
+                for (c in raw) {
+                    if (c == '\r') continue
+                    if (c == '\n') {
+                        if (multiline) append(c)
+                        continue
+                    }
+                    if (c.code < 0x20 || c.code == 0x7F) continue
+                    append(c)
+                }
+            }
             val cpCount = cleaned.codePointCount(0, cleaned.length)
             var result = if (cpCount > MEAL_DESCRIPTION_MAX) {
                 val end = cleaned.offsetByCodePoints(0, MEAL_DESCRIPTION_MAX)
