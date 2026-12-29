@@ -57,10 +57,11 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
   (non-constant rewind velocity) instead of a constant-speed rewind.
 - **F17** — Add a moving line under/over the timer to illustrate time passing,
   evoking the spinning-wheel meter under old counters, while keeping it a
-  thin line that fits the monochrome TUI aesthetic.
+  thin line that fits the monochrome TUI aesthetic. **Deferred indefinitely**:
+  the F16 rewind effect is considered enough flourish for now.
 
-> F15–F17 are appended from the second feedback round and are not yet
-> scheduled into a milestone.
+> F15–F16 come from the second feedback round and are scheduled as R6; F17 is
+> deferred indefinitely.
 
 ## Milestones
 
@@ -185,14 +186,49 @@ to be redesigned later).
 quantile + trend tests; F13 deferred pending a later dashboard arrangement
 pass.
 
-### R5 — Release hardening
-- [ ] Versioned release tag + signed build notes; verify upgrade from current
-      device data and from C-shaped DB still holds.
-- [ ] Full JVM + instrumented + lint + minified release verification.
-- [ ] Update `README.md`, `MIGRATION.md`, `PROGRESS.md`; close roadmap items.
+### R5 — Release hardening ✅
+Retired as a milestone: the substance landed piecemeal in R1–R4 and now runs
+as routine release hygiene (`RELEASING.md`) rather than roadmap work.
 
-**Exit:** a tagged release with green CI and documented release/versioning
-procedure.
+- [x] Versioned release tag + signed build: `.github/workflows/release.yml`
+      validates `v<versionName>` against `app/build.gradle.kts`, runs
+      `testDebugUnitTest :app:lintDebug :app:assembleRelease`, signs with the
+      release keystore, and publishes APK + SHA-256 + R8 mapping to a GitHub
+      Release (auto-tag from `master`, tag push, or `workflow_dispatch`).
+      Shipped: `v0.3.0`, `v0.4.0`.
+- [x] Verification gates: `ci.yml` runs unit tests/lint/debug assemble on
+      push/PR; the release workflow rebuilds minified release; instrumented +
+      golden tests stay device-local (Pixel 7, last green at R4 with 42 tests
+      / 9 goldens).
+- [x] Docs: `RELEASING.md` (signing secrets, cut-a-release steps),
+      `VERSIONING.md` (semver + derived `versionCode`, settings/backup/DB
+      version policy), `MIGRATION.md`, `README.md`, `PROGRESS.md` updated.
+- [ ] Leftover, not milestone work: one manual on-device upgrade sanity check
+      for a signed release over the previous signed install, and a note that
+      the release keystore differs from the old debug key (so C-era installs
+      need export → reinstall → restore, already recorded in `RELEASING.md`).
+      C-shaped DB compatibility stays covered by
+      `StoreTest.upgradesExistingCShapedDatabase`.
+
+**Exit (met):** tagged releases with green CI and a documented
+release/versioning procedure.
+
+### R6 — Timer motion and VLM field polish
+**Goal:** clear the second feedback round without touching data shape.
+Status: in progress — F15 done; F16 next; F17 deferred indefinitely.
+
+- [x] **F15** VLM description is now a multi-line field (3–6 visible lines,
+      top-aligned, newlines preserved in the AI-estimate sheet only; other
+      fields stay single-line and keep stripping control characters).
+- [ ] **F16** Fasting timer reset rewinds visually with a spring: the meter
+      animates back from the previous progress to the new (near-zero) length
+      with decelerating velocity, settling at the actual new fast length
+      rather than snapping or moving at constant speed. Pure visual effect —
+      no change to timestamps, progress math, or stored data.
+- ~~**F17**~~ Deferred indefinitely by user decision: the rewind effect may be
+      enough flair; the spinning-wheel homage line is not scheduled.
+- [ ] Refresh affected goldens + UI tests if layout changes; update `SPEC.md`
+      motion notes.
 
 ## Dependencies and suggested order
 
@@ -201,12 +237,19 @@ procedure.
 2. **R2** can run in parallel with R1 UI-wise (wording/rounding are isolated).
 3. **R3** before **R4**: feature toggles change what stats/dashboard should
    compose; onboarding should expose the toggles.
-4. **R4** then **R5**.
+4. **R4** then R5 (retired — release hygiene now lives in `RELEASING.md`).
+5. **R6** is independent of data shape and can start anytime; goldens must be
+   refreshed for the motion/field changes.
 
 ## Decisions to confirm before/while building
 
 - **F13 dashboard height:** deferred indefinitely — user will propose a better
   element arrangement; do not compact the dashboard meanwhile.
+- **F17 spinning-wheel line:** deferred indefinitely — the F16 rewind effect is
+  the intended flourish for now.
+- **F16 rewind:** resolved — simple visual spring on the fasting meter: it
+  decelerates as it nears 0 and stops at the current new fast length (a few
+  seconds of elapsed time in practice).
 - **F12 streak:** resolved — stats only (not dashboard); fast-day chains with
   a 1-day grace period (gaps of ≤ 2 days), timezone-safe via captured offsets,
   backfilled fasts count and rejoin broken chains. Counts fast days (one per

@@ -7,7 +7,7 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R4 (F4+F12) complete; F13 deferred** |
+| Milestone | **M0–M8 complete; R1–R5 complete; F13+F17 deferred; R6 (F15/F16) in progress** |
 | Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |
@@ -351,6 +351,17 @@ specified in `SPEC.md`.
 - R4 verification: 203 JVM unit tests, 42 instrumented tests on Pixel 7
   (incl. 9 goldens), lint (0 errors, 22 pre-existing warnings), debug build.
 
+### R5 retired (release hardening)
+- Treated as done and folded into routine release hygiene instead of a
+  milestone: `release.yml` validates `v<versionName>`, runs unit tests + lint +
+  minified release assemble, signs with the release keystore, and attaches APK
+  / SHA-256 / R8 mapping to a GitHub Release; `ci.yml` guards pushes/PRs.
+  `v0.3.0` and `v0.4.0` shipped this way; `RELEASING.md`, `VERSIONING.md`,
+  `MIGRATION.md`, `README.md` document the procedure.
+- Leftover (not milestone work): one manual on-device upgrade check across
+  signed releases; C-shaped DB compatibility remains covered by
+  `StoreTest.upgradesExistingCShapedDatabase`.
+
 ### Release v0.4.0
 - `v0.4.0` tag created at the R3 completion commit and released via the
   auto-release workflow; latest published release is `Homeostasis v0.4.0`
@@ -358,10 +369,18 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R4 F4/F12 landed (insights + stats-only streak). F13 dashboard height pass is
+R4 F4/F12 landed (insights + stats-only streak); F13 dashboard height pass is
 deferred indefinitely pending the user's own dashboard arrangement redesign.
-R5 — release hardening is the next milestone in `ROADMAP.md`. Current
-tag/release is `v0.4.0`. See `RELEASING.md` for the release flow and
+
+R5 — release hardening was retired: versioned tags, the signed auto-release
+workflow, CI gates, and the release/versioning docs all shipped during R1–R4
+(`v0.3.0`, `v0.4.0` released), so it is routine hygiene tracked in
+`RELEASING.md` rather than roadmap work. Only leftover is a one-off manual
+on-device upgrade check between signed releases.
+
+Next is **R6** in `ROADMAP.md`: **F15** multi-line VLM description field and
+**F16** spring rewind on fasting timer reset; **F17** (spinning-wheel homage
+line) is deferred indefinitely. Current tag/release is `v0.4.0`. See `RELEASING.md` for the release flow and
 `MIGRATION.md` for the historical cutover notes.
 
 ## Known caveats / deferred

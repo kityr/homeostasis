@@ -26,7 +26,7 @@ architecture or workflow changes.
 | `AGENT.md` | Architecture, dependencies, conventions, build machine notes |
 | `PLAN.md` | Original M0–M8 migration plan (all complete) |
 | `PROGRESS.md` | Living status / detailed completion log |
-| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5, open decisions |
+| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5 (done), R6 active, open decisions |
 | `VERSIONING.md` | App, DB schema, settings JSON, and backup version policy |
 | `RELEASING.md` | Signing keystore/secrets, tag-driven GitHub release workflow |
 | `MIGRATION.md` | Cutover, signing, device migration notes |
@@ -78,9 +78,14 @@ architecture or workflow changes.
   grace period (backfilled fasts count; no dashboard streak/gamification);
   rendered in `StatsScreen`, stats golden refreshed. **F13 deferred
   indefinitely** pending a user-designed dashboard arrangement.
-- Active roadmap: `ROADMAP.md` — R4 has only deferred F13 remaining; next up
-  is **R5 — release hardening**. Feedback items F1–F17 are tracked there with
-  milestones and open decisions.
+- **R5 retired** — release hardening is routine hygiene (`RELEASING.md`), not
+  a milestone: versioned auto-release + signed builds + CI shipped in R1–R4,
+  `v0.3.0` and `v0.4.0` published.
+- Active roadmap: `ROADMAP.md` — F13 remains deferred indefinitely; next up is
+  **R6**: F15 (multi-line VLM description field), F16 (spring rewind on
+  fasting timer reset); F17 (thin moving time-passing line by the timer) is
+  deferred indefinitely.
+  Feedback items F1–F17 are tracked there with milestones and open decisions.
 
 ## Build, test, lint (this machine)
 
