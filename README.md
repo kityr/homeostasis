@@ -4,8 +4,7 @@ A minimal, monochrome, terminal-flavoured Android app for intermittent fasting,
 calorie budgeting, and weight trending — all in one place.
 
 Homeostasis is built for people who want their health data on their own device,
-in a format they can read, back up, and move around. It is deliberately quiet:
-square corners, 1 px borders, Lora and JetBrains Mono type, no icons, no
+in a format they can read, back up, and move around. No icons, no
 gamification, no accounts.
 
 ## What it does
