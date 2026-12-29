@@ -38,6 +38,12 @@ fun fmtSpan(minutes: Long): String {
     }
 }
 
+fun fmtSignedSpan(minutes: Long): String {
+    if (minutes == 0L) return "0 m"
+    val sign = if (minutes > 0) "+" else UNICODE_MINUS
+    return sign + fmtSpan(abs(minutes))
+}
+
 fun fmtRatioLabel(targetMin: Int): String {
     val target = targetMin.toLong()
     return if (target <= 24 * 60 && target % 60 == 0L) {

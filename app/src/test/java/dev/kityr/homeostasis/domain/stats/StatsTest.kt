@@ -127,6 +127,8 @@ class StatsTest {
         assertEquals(600.0, stats.intake.weekIntakeKcal, 1e-6)
         assertEquals(600.0, tracker.days[0].intakeKcal, 1e-6)
         assertEquals("600 kcal this week", stats.intake.weekTotal)
+        assertEquals(1, stats.intake.loggedDays)
+        assertEquals("600", stats.intake.medianText)
 
         val exact = statsCompute(
             settings.copy(roundCaloriesUp = false),
@@ -137,6 +139,7 @@ class StatsTest {
         )
         assertEquals(511.0, exact.intake.weekIntakeKcal, 1e-6)
         assertEquals("511 kcal this week", exact.intake.weekTotal)
+        assertEquals("511", exact.intake.medianText)
     }
 
     @Test
@@ -154,7 +157,18 @@ class StatsTest {
         var stats = statsCompute(settings, emptyList(), emptyList(), fasts, now)
         assertTrue(stats.fasts.hasFasts)
         assertEquals(3, stats.fasts.fastCount)
+        assertEquals(3, stats.fasts.fastDays)
         assertEquals(920, stats.fasts.averageMin)
+        assertEquals(960, stats.fasts.medianMin)
+        assertEquals(840, stats.fasts.p25Min)
+        assertEquals(1020, stats.fasts.p75Min)
+        assertEquals("14 h", stats.fasts.p25Text)
+        assertEquals("16 h", stats.fasts.medianText)
+        assertEquals("17 h", stats.fasts.p75Text)
+        assertEquals(3, stats.fasts.currentStreakDays)
+        assertEquals(3, stats.fasts.longestStreakDays)
+        assertEquals("current 3 $MIDDLE_DOT longest 3", stats.fasts.streakText)
+        assertEquals("3 fast days $MIDDLE_DOT 1 day grace", stats.fasts.streakDetail)
         assertEquals(1080, stats.fasts.longestMin)
         assertEquals("15 h 20 m", stats.fasts.averageText)
         assertEquals("18 h", stats.fasts.longestText)
@@ -202,6 +216,131 @@ class StatsTest {
         assertEquals("enable weighing to set your budget", intake.intake.weekDetail)
     }
 
+    private fun completedFast(
+        id: Long,
+        start: Timestamp,
+        durationMin: Int,
+    ): Fast = Fast(
+        id = id,
+        start = start,
+        end = Timestamp(start.epochMs + durationMin * 60_000L, start.offsetMin),
+        targetMin = 16 * 60,
+    )
+
+    @Test
+    fun fastQuantilesWeekdayAndTrend() {
+        val settings = statsSettings()
+        val now = stts(2026, 3, 10, 20, 0)
+        val fasts = listOf(
+            completedFast(1, stts(2026, 3, 1, 20, 0), 960),
+            completedFast(2, stts(2026, 3, 2, 20, 0), 840),
+            completedFast(3, stts(2026, 3, 5, 18, 0), 1080),
+            completedFast(4, stts(2026, 3, 6, 20, 0), 720),
+            completedFast(5, stts(2026, 1, 25, 20, 0), 600),
+        )
+        val stats = statsCompute(settings, emptyList(), emptyList(), fasts, now)
+        val f = stats.fasts
+        assertEquals(5, f.fastCount)
+        assertEquals(5, f.fastDays)
+        assertEquals(0, f.currentStreakDays)
+        assertEquals(2, f.longestStreakDays)
+        assertEquals("none $MIDDLE_DOT longest 2", f.streakText)
+        assertEquals("12 h", f.p25Text)
+        assertEquals("14 h", f.medianText)
+        assertEquals("16 h", f.p75Text)
+        assertEquals(840, f.medianMin)
+        assertEquals(15 * 60, f.recentAvgMin)
+        assertEquals(10 * 60, f.priorAvgMin)
+        assertEquals("15 h", f.recentAvgText)
+        assertEquals("prior 4 wk 10 h $MIDDLE_DOT +5 h", f.trendText)
+        assertEquals(5, f.weekdayCounts.sum())
+        assertEquals(2, f.weekdayCounts[LocalDate.of(2026, 3, 1).weekday().ordinal])
+        assertEquals(1, f.weekdayCounts[LocalDate.of(2026, 3, 2).weekday().ordinal])
+        assertEquals(1, f.weekdayCounts[LocalDate.of(2026, 3, 5).weekday().ordinal])
+        assertEquals(1, f.weekdayCounts[LocalDate.of(2026, 3, 6).weekday().ordinal])
+    }
+
+    @Test
+    fun backfillRejoinsStreakAndCapturedOffsetsDefineFastDays() {
+        val settings = statsSettings()
+        val now = stts(2026, 3, 8, 20, 0)
+        val fasts = listOf(
+            completedFast(1, stts(2026, 3, 1, 20, 0), 960),
+            completedFast(2, stts(2026, 3, 2, 20, 0), 960),
+            completedFast(3, stts(2026, 3, 5, 20, 0), 960),
+            completedFast(4, stts(2026, 3, 6, 20, 0), 960),
+        )
+        var stats = statsCompute(settings, emptyList(), emptyList(), fasts, now)
+        assertEquals(2, stats.fasts.currentStreakDays)
+        assertEquals(2, stats.fasts.longestStreakDays)
+
+        val backfilled = fasts + completedFast(5, stts(2026, 3, 3, 20, 0), 960)
+        stats = statsCompute(settings, emptyList(), emptyList(), backfilled, now)
+        assertEquals(5, stats.fasts.fastDays)
+        assertEquals(5, stats.fasts.currentStreakDays)
+        assertEquals(5, stats.fasts.longestStreakDays)
+        assertEquals("current 5 $MIDDLE_DOT longest 5", stats.fasts.streakText)
+
+        val lateLocal = Timestamp.fromLocalDate(LocalDate.of(2026, 3, 2), 0, 30, 120)
+        val earlyUtc = Timestamp.fromLocalDate(LocalDate.of(2026, 3, 1), 20, 0, 0)
+        val offsetFasts = listOf(
+            completedFast(1, earlyUtc, 600),
+            completedFast(2, lateLocal, 600),
+        )
+        val offsetStats = statsCompute(settings, emptyList(), emptyList(), offsetFasts, stts(2026, 3, 4, 20, 0))
+        assertEquals(2, offsetStats.fasts.fastDays)
+        assertEquals(2, offsetStats.fasts.currentStreakDays)
+        assertEquals(1, offsetStats.fasts.weekdayCounts[LocalDate.of(2026, 3, 1).weekday().ordinal])
+        assertEquals(1, offsetStats.fasts.weekdayCounts[LocalDate.of(2026, 3, 2).weekday().ordinal])
+    }
+
+    @Test
+    fun intakeQuantilesRollingTrendAdherenceAndWeekday() {
+        val settings = statsSettings().let {
+            it.copy(
+                weekBudget = it.weekBudget.copy(
+                    present = true,
+                    weekStart = LocalDate.of(2026, 3, 2),
+                    dailyBudgetKcal = 2000.0,
+                ),
+            )
+        }
+        val now = stts(2026, 3, 4, 12, 0)
+        val meals = listOf(
+            Meal.manual(stts(2026, 3, 2, 12, 0), 1800),
+            Meal.manual(stts(2026, 3, 3, 12, 0), 2200),
+            Meal.manual(stts(2026, 3, 4, 9, 0), 2000),
+            Meal.manual(stts(2026, 2, 24, 12, 0), 2100),
+            Meal.manual(stts(2026, 2, 23, 12, 0), 1500),
+            Meal.manual(stts(2026, 2, 22, 12, 0), 1900),
+        )
+        val stats = statsCompute(settings, meals, emptyList(), emptyList(), now)
+        val intake = stats.intake
+        assertEquals(6, intake.loggedDays)
+        assertEquals("1,825", intake.p25Text)
+        assertEquals("1,950", intake.medianText)
+        assertEquals("2,075", intake.p75Text)
+        assertEquals(2000.0, intake.rollingAvgKcal!!, 1e-9)
+        assertEquals(5500.0 / 3.0, intake.priorAvgKcal!!, 1e-9)
+        assertEquals("2,000 kcal", intake.rollingAvgText)
+        assertEquals("vs prior 7 d +167 kcal", intake.rollingTrendText)
+        assertEquals(3, intake.weekLoggedDays)
+        assertEquals(2, intake.weekOnBudgetDays)
+        assertEquals(200.0 / 3.0, intake.weekAdherencePercent!!, 0.01)
+        assertEquals("2 / 3 d $MIDDLE_DOT 67% on budget", intake.adherenceText)
+        assertEquals(2150.0, intake.weekdayMaxKcal, 1e-9)
+        assertEquals(1650.0, intake.weekdayAvgKcal[LocalDate.of(2026, 3, 2).weekday().ordinal]!!, 1e-9)
+
+        val empty = statsCompute(settings, emptyList(), emptyList(), emptyList(), now).intake
+        assertEquals(0, empty.loggedDays)
+        assertEquals(EM_DASH, empty.p25Text)
+        assertEquals(EM_DASH, empty.medianText)
+        assertEquals(EM_DASH, empty.p75Text)
+        assertEquals(EM_DASH, empty.rollingAvgText)
+        assertEquals("no intake logged in the last 7 days", empty.rollingTrendText)
+        assertEquals("no days logged this week", empty.adherenceText)
+    }
+
     @Test
     fun openFastExcludedFromFastStats() {
         val settings = statsSettings()
@@ -210,5 +349,7 @@ class StatsTest {
         val stats = statsCompute(settings, emptyList(), emptyList(), listOf(open), now)
         assertFalse(stats.fasts.hasFasts)
         assertEquals("no completed fasts", stats.fasts.countText)
+        assertEquals(EM_DASH, stats.fasts.streakText)
+        assertEquals(0, stats.fasts.fastDays)
     }
 }

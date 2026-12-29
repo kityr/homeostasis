@@ -13,6 +13,7 @@ import dev.kityr.homeostasis.domain.format.MIDDLE_DOT
 import dev.kityr.homeostasis.domain.format.cRound
 import dev.kityr.homeostasis.domain.format.fmtKcalRound
 import dev.kityr.homeostasis.domain.format.fmtSignedKcal
+import dev.kityr.homeostasis.domain.format.fmtSignedSpan
 import dev.kityr.homeostasis.domain.format.fmtSpan
 import dev.kityr.homeostasis.domain.format.fmtWeight
 import dev.kityr.homeostasis.domain.goal.deriveDate
@@ -60,6 +61,21 @@ data class StatsIntake(
     val weekTotal: String = "",
     val weekBalance: String = "",
     val weekDetail: String = "",
+    val loggedDays: Int = 0,
+    val intakeQuantiles: Quantiles? = null,
+    val p25Text: String = EM_DASH,
+    val medianText: String = EM_DASH,
+    val p75Text: String = EM_DASH,
+    val rollingAvgKcal: Double? = null,
+    val priorAvgKcal: Double? = null,
+    val rollingAvgText: String = EM_DASH,
+    val rollingTrendText: String = "",
+    val weekLoggedDays: Int = 0,
+    val weekOnBudgetDays: Int = 0,
+    val weekAdherencePercent: Double? = null,
+    val adherenceText: String = EM_DASH,
+    val weekdayAvgKcal: List<Double?> = List(7) { null },
+    val weekdayMaxKcal: Double = 0.0,
 )
 
 data class StatsFast(
@@ -73,6 +89,23 @@ data class StatsFast(
     val longestText: String = "",
     val adherenceText: String = "",
     val countText: String = "",
+    val fastDays: Int = 0,
+    val currentStreakDays: Int = 0,
+    val longestStreakDays: Int = 0,
+    val durationQuantiles: Quantiles? = null,
+    val medianMin: Int = 0,
+    val p25Min: Int = 0,
+    val p75Min: Int = 0,
+    val p25Text: String = EM_DASH,
+    val medianText: String = EM_DASH,
+    val p75Text: String = EM_DASH,
+    val streakText: String = EM_DASH,
+    val streakDetail: String = "",
+    val recentAvgMin: Int? = null,
+    val priorAvgMin: Int? = null,
+    val recentAvgText: String = EM_DASH,
+    val trendText: String = "",
+    val weekdayCounts: List<Int> = List(7) { 0 },
 )
 
 data class StatsView(
@@ -317,6 +350,7 @@ private fun computeIntakeStats(
 ): StatsIntake {
     val today = now.localDate
     val calories = viewCaloriesWithHealth(settings, meals, weights, activeCalories, now)
+    val daily = dailyIntakeTotals(meals, settings.roundCaloriesUp)
 
     val hasBudget = calories.hasTodayBudget
     val dailyBudgetKcal = if (calories.hasTodayBudget) calories.todayBudgetKcal else 0.0
@@ -331,10 +365,9 @@ private fun computeIntakeStats(
     } else {
         val weekStart = today.isoWeekStart()
         val base = weeklyTrackerForWeek(weekStart, 0.0, today, emptyList())
-        val daily = dailyIntakeTotals(meals, settings.roundCaloriesUp)
-            .associateBy { it.date }
+        val byDate = daily.associateBy { it.date }
         val days = base.days.map { day ->
-            val intake = daily[day.date]?.intakeKcal ?: 0.0
+            val intake = byDate[day.date]?.intakeKcal ?: 0.0
             day.copy(intakeKcal = intake, deltaKcal = intake - day.budgetKcal)
         }
         val total = days.sumOf { it.intakeKcal }
@@ -369,6 +402,30 @@ private fun computeIntakeStats(
         }
     }
 
+    val insights = intakeInsights(
+        daily.map { DailyIntakePoint(it.date, it.intakeKcal) },
+        today,
+        if (hasBudget) dailyBudgetKcal else null,
+        today.isoWeekStart(),
+    )
+    val intakeQuantiles = insights.intakeQuantiles
+    val rollingAvgText = insights.recentAvgKcal?.let { "${fmtKcalRound(it)} kcal" } ?: EM_DASH
+    val rollingTrendText = when {
+        insights.recentAvgKcal == null -> "no intake logged in the last 7 days"
+        insights.priorAvgKcal == null -> "no prior 7-day window to compare"
+        else -> "vs prior 7 d ${fmtSignedKcal(insights.recentAvgKcal - insights.priorAvgKcal)}"
+    }
+    val adherenceText = when {
+        !hasBudget -> EM_DASH
+        insights.weekLoggedDays == 0 -> "no days logged this week"
+        else -> {
+            val pct = insights.weekAdherencePercent ?: 0.0
+            "${insights.weekOnBudgetDays} / ${insights.weekLoggedDays} d $MIDDLE_DOT ${cRound(pct)}% on budget"
+        }
+    }
+    val weekdayAvg = insights.weekdayAvgKcal
+    val weekdayMax = weekdayAvg.filterNotNull().maxOrNull() ?: 0.0
+
     return StatsIntake(
         hasBudget = hasBudget,
         dailyBudgetKcal = dailyBudgetKcal,
@@ -380,10 +437,23 @@ private fun computeIntakeStats(
         weekTotal = weekTotal,
         weekBalance = weekBalance,
         weekDetail = weekDetail,
+        loggedDays = insights.loggedDays,
+        intakeQuantiles = intakeQuantiles,
+        p25Text = intakeQuantiles?.p25?.let { fmtKcalRound(it) } ?: EM_DASH,
+        medianText = intakeQuantiles?.p50?.let { fmtKcalRound(it) } ?: EM_DASH,
+        p75Text = intakeQuantiles?.p75?.let { fmtKcalRound(it) } ?: EM_DASH,
+        rollingAvgKcal = insights.recentAvgKcal,
+        priorAvgKcal = insights.priorAvgKcal,
+        rollingAvgText = rollingAvgText,
+        rollingTrendText = rollingTrendText,
+        weekLoggedDays = insights.weekLoggedDays,
+        weekOnBudgetDays = insights.weekOnBudgetDays,
+        weekAdherencePercent = insights.weekAdherencePercent,
+        adherenceText = adherenceText,
+        weekdayAvgKcal = weekdayAvg,
+        weekdayMaxKcal = weekdayMax,
     )
 }
-
-private data class FastDayRecord(val date: LocalDate, val durationMin: Int)
 
 private fun computeFastStats(
     settings: Settings,
@@ -405,14 +475,14 @@ private fun computeFastStats(
         )
     }
 
-    val records = ArrayList<FastDayRecord>()
+    val records = ArrayList<FastDayDuration>()
     var totalMin = 0L
     var longest = 0
     for (fast in source) {
         if (fast.end == null) continue
         val minutes = fast.durationMin(now)
         if (minutes == 0) continue
-        records.add(FastDayRecord(fast.start.localDate, minutes))
+        records.add(FastDayDuration(fast.start.localDate, minutes))
         totalMin += minutes
         if (minutes > longest) longest = minutes
     }
@@ -451,6 +521,27 @@ private fun computeFastStats(
     val adherenceText = "target ${cRound(adherencePercent)}% $MIDDLE_DOT threshold ${cRound(thresholdPercent)}%"
     val countText = "$n fast${if (n == 1) "" else "s"} over $periodDays day${if (periodDays == 1) "" else "s"}"
 
+    val insights = fastInsights(records, today)
+    val durationQuantiles = insights.durationQuantiles
+    val p25Min = durationQuantiles?.p25?.let { cRound(it).toInt() } ?: 0
+    val medianMin = durationQuantiles?.p50?.let { cRound(it).toInt() } ?: 0
+    val p75Min = durationQuantiles?.p75?.let { cRound(it).toInt() } ?: 0
+    val streakText = when {
+        insights.fastDays == 0 -> EM_DASH
+        insights.currentStreakDays > 0 ->
+            "current ${insights.currentStreakDays} $MIDDLE_DOT longest ${insights.longestStreakDays}"
+        else -> "none $MIDDLE_DOT longest ${insights.longestStreakDays}"
+    }
+    val fastDayLabel = "${insights.fastDays} fast day${if (insights.fastDays == 1) "" else "s"}"
+    val recentAvgMin = insights.recentAvgMin?.let { cRound(it).toInt() }
+    val priorAvgMin = insights.priorAvgMin?.let { cRound(it).toInt() }
+    val trendText = when {
+        recentAvgMin == null -> "no fasts in the last 4 weeks"
+        priorAvgMin == null -> "no prior 4-week window to compare"
+        else -> "prior 4 wk ${fmtSpan(priorAvgMin.toLong())} $MIDDLE_DOT " +
+            fmtSignedSpan((recentAvgMin - priorAvgMin).toLong())
+    }
+
     return StatsFast(
         hasFasts = true,
         fastCount = n,
@@ -462,6 +553,23 @@ private fun computeFastStats(
         longestText = longestText,
         adherenceText = adherenceText,
         countText = countText,
+        fastDays = insights.fastDays,
+        currentStreakDays = insights.currentStreakDays,
+        longestStreakDays = insights.longestStreakDays,
+        durationQuantiles = durationQuantiles,
+        medianMin = medianMin,
+        p25Min = p25Min,
+        p75Min = p75Min,
+        p25Text = if (durationQuantiles != null) fmtSpan(p25Min.toLong()) else EM_DASH,
+        medianText = if (durationQuantiles != null) fmtSpan(medianMin.toLong()) else EM_DASH,
+        p75Text = if (durationQuantiles != null) fmtSpan(p75Min.toLong()) else EM_DASH,
+        streakText = streakText,
+        streakDetail = "$fastDayLabel $MIDDLE_DOT 1 day grace",
+        recentAvgMin = recentAvgMin,
+        priorAvgMin = priorAvgMin,
+        recentAvgText = recentAvgMin?.let { fmtSpan(it.toLong()) } ?: EM_DASH,
+        trendText = trendText,
+        weekdayCounts = insights.weekdayDays,
     )
 }
 
