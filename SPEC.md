@@ -605,7 +605,10 @@ three are disabled show a `no features enabled` placeholder.
   ratio label when target is whole hours ≤24 h: `H:(24−H)`, else span like
   `16 h 30 m`; mode uppercased).
 - Big elapsed `HH:MM:SS` (40 px bold bright).
-- Progress meter.
+- Progress meter. Forward progress jumps to the current value; when the timer
+  resets (e.g. a meal is logged or the fast ends) the meter visibly rewinds
+  with a spring: it decelerates as it nears 0 and settles at the new fast
+  length, without overshooting. Pure visual effect on the displayed ratio.
 - Status line (12 px text):
   - meal-log below threshold: `since last meal · fast in 1 h 28 m`
   - meal-log fasting: `fasting · 3 h left` or `fast · target reached`

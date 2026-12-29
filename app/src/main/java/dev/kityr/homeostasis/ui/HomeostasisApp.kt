@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kityr.homeostasis.domain.format.EM_DASH
+import dev.kityr.homeostasis.ui.components.FastMeter
 import dev.kityr.homeostasis.ui.components.PathChart
 import dev.kityr.homeostasis.ui.components.SegmentedMeter
 import dev.kityr.homeostasis.ui.components.TuiButton
@@ -172,7 +173,10 @@ private fun DashboardScreen(state: UiState, mainState: MainState) {
             if (features.fasting) fastView?.let { view ->
                 TuiCard(label = "FASTING", trailing = view.trailing) {
                     Text(view.elapsed, style = FastBigStyle, color = HomeostasisColors.bright)
-                    SegmentedMeter(progress = view.progress.toFloat())
+                    FastMeter(
+                        progress = view.progress.toFloat(),
+                        modifier = Modifier.testTag("fast-meter"),
+                    )
                     Text(view.status, style = BodyStyle, color = HomeostasisColors.text)
                     Text(view.window, style = DetailStyle, color = HomeostasisColors.muted)
                 }

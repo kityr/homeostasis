@@ -1,5 +1,6 @@
 package dev.kityr.homeostasis.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,7 +40,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -125,6 +130,41 @@ fun SegmentedMeter(
             )
         }
     }
+}
+
+private const val METER_REWIND_STIFFNESS = 60f
+
+@Composable
+fun FastMeter(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val target = when {
+        !progress.isFinite() -> 0f
+        progress < 0f -> 0f
+        progress > 1f -> 1f
+        else -> progress
+    }
+    val animated = remember { Animatable(target) }
+    LaunchedEffect(target) {
+        if (target >= animated.value) {
+            animated.snapTo(target)
+        } else {
+            animated.animateTo(
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = 1f,
+                    stiffness = METER_REWIND_STIFFNESS,
+                ),
+            )
+        }
+    }
+    SegmentedMeter(
+        progress = animated.value,
+        modifier = modifier.semantics {
+            progressBarRangeInfo = ProgressBarRangeInfo(animated.value, 0f..1f)
+        },
+    )
 }
 
 @Composable
