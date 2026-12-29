@@ -26,7 +26,7 @@ architecture or workflow changes.
 | `AGENT.md` | Architecture, dependencies, conventions, build machine notes |
 | `PLAN.md` | Original M0–M8 migration plan (all complete) |
 | `PROGRESS.md` | Living status / detailed completion log |
-| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R5 (done), R6 active, open decisions |
+| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R6 (done), open decisions |
 | `VERSIONING.md` | App, DB schema, settings JSON, and backup version policy |
 | `RELEASING.md` | Signing keystore/secrets, tag-driven GitHub release workflow |
 | `MIGRATION.md` | Cutover, signing, device migration notes |
@@ -47,7 +47,7 @@ architecture or workflow changes.
 - M0–M8 complete: full Kotlin/Compose app, schema-compatible SQLite store,
   JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
-- Latest verification: 203 JVM unit tests, 42 instrumented tests including 9
+- Latest verification: 204 JVM unit tests, 44 instrumented tests including 9
   golden screenshots on Pixel 7, lint, debug. Latest published release:
   `v0.4.0` (`versionName = "0.4.0"`, `versionCode = 20000400`).
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub

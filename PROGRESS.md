@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R5 complete; F13+F17 deferred; R6 (F15/F16) in progress** |
+| Milestone | **M0–M8 complete; R1–R6 complete; F13+F17 deferred** |
 | Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |
-| UI tests | **42 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
+| UI tests | **44 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-29 (R4 F4+F12: 203 JVM, 42 instrumented/goldens) |
+| Last verified | 2026-12-29 (R6 F15+F16: 204 JVM, 44 instrumented/goldens, lint green) |
 
 ## Milestones
 
@@ -351,6 +351,25 @@ specified in `SPEC.md`.
 - R4 verification: 203 JVM unit tests, 42 instrumented tests on Pixel 7
   (incl. 9 goldens), lint (0 errors, 22 pre-existing warnings), debug build.
 
+### R6 — Timer motion and VLM field polish
+- **F15** `TuiField` gained a `multiline` variant (min height 100 dp, 3–6
+  lines, top-aligned, `heightIn` instead of fixed control height); the VLM
+  analysis description uses it via `SheetForm.fieldIsMultiline`, and
+  `filterText` preserves `\n` (normalising `\r\n`) for multiline fields only
+  while meal descriptions keep stripping control characters. Added
+  `SheetFormTest.aiDescriptionIsMultiline` and a VLM-sheet UI check for the
+  taller field + newline round-trip.
+- **F16** Added `FastMeter` (fasting card only): snaps forward progress and
+  spring-rewinds on decreases with a critically damped spring
+  (`dampingRatio = 1`, `stiffness = 60`), decelerating into the new fast
+  length with no overshoot; exposes `progressBarRangeInfo` semantics.
+  `FastMeterTest` samples the animation clock and asserts visible (non-snap)
+  rewind, monotonic decrease, shrinking late-step velocity, target landing,
+  and no overshoot below the new length. No existing golden changed.
+- **F17** deferred indefinitely (user decision: rewind effect is enough).
+- Verification: 204 JVM unit tests, 44 instrumented tests on Pixel 7 (incl. 9
+  goldens), `:app:lintDebug` green.
+
 ### R5 retired (release hardening)
 - Treated as done and folded into routine release hygiene instead of a
   milestone: `release.yml` validates `v<versionName>`, runs unit tests + lint +
@@ -378,9 +397,11 @@ workflow, CI gates, and the release/versioning docs all shipped during R1–R4
 `RELEASING.md` rather than roadmap work. Only leftover is a one-off manual
 on-device upgrade check between signed releases.
 
-Next is **R6** in `ROADMAP.md`: **F15** multi-line VLM description field and
-**F16** spring rewind on fasting timer reset; **F17** (spinning-wheel homage
-line) is deferred indefinitely. Current tag/release is `v0.4.0`. See `RELEASING.md` for the release flow and
+R6 landed: **F15** multi-line VLM description field and **F16** spring rewind
+on fasting timer reset. Remaining roadmap items are the indefinitely deferred
+F13 (dashboard height) and F17 (spinning-wheel homage line). Current
+tag/release is `v0.4.0`; next release needs a version bump (`appVersionName`)
+so the auto-release workflow tags the R5/R6 work. See `RELEASING.md` for the release flow and
 `MIGRATION.md` for the historical cutover notes.
 
 ## Known caveats / deferred

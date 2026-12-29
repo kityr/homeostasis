@@ -213,22 +213,27 @@ as routine release hygiene (`RELEASING.md`) rather than roadmap work.
 **Exit (met):** tagged releases with green CI and a documented
 release/versioning procedure.
 
-### R6 — Timer motion and VLM field polish
+### R6 — Timer motion and VLM field polish ✅
 **Goal:** clear the second feedback round without touching data shape.
-Status: in progress — F15 done; F16 next; F17 deferred indefinitely.
+Status: F15 + F16 done; F17 deferred indefinitely.
 
 - [x] **F15** VLM description is now a multi-line field (3–6 visible lines,
       top-aligned, newlines preserved in the AI-estimate sheet only; other
       fields stay single-line and keep stripping control characters).
-- [ ] **F16** Fasting timer reset rewinds visually with a spring: the meter
-      animates back from the previous progress to the new (near-zero) length
-      with decelerating velocity, settling at the actual new fast length
-      rather than snapping or moving at constant speed. Pure visual effect —
-      no change to timestamps, progress math, or stored data.
+      `TuiField(multiline = …)` variant; `SheetForm.fieldIsMultiline`;
+      `filterText` keeps `\n` (normalising `\r\n`) for multiline fields.
+- [x] **F16** `FastMeter` wraps `SegmentedMeter` for the fasting card:
+      forward progress jumps to the value, while decreases (timer reset after
+      a logged meal / fast end) animate with a critically damped spring
+      (`dampingRatio = 1`, `stiffness = 60`) that decelerates as it nears the
+      new fast length and stops there without overshoot. Pure visual effect —
+      timestamps, progress math, and stored data unchanged.
 - ~~**F17**~~ Deferred indefinitely by user decision: the rewind effect may be
       enough flair; the spinning-wheel homage line is not scheduled.
-- [ ] Refresh affected goldens + UI tests if layout changes; update `SPEC.md`
-      motion notes.
+- [x] Tests/docs: `SheetFormTest.aiDescriptionIsMultiline`, VLM sheet UI
+      height + newline check, `FastMeterTest` (rewind samples: monotonic,
+      decelerating, no overshoot, settles at new length). No layout change to
+      existing goldens (all 9 unchanged). `SPEC.md` updated.
 
 ## Dependencies and suggested order
 
