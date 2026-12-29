@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
 import dev.kityr.homeostasis.data.store.Store
+import dev.kityr.homeostasis.domain.format.MIDDLE_DOT
 import dev.kityr.homeostasis.domain.model.Fast
 import dev.kityr.homeostasis.domain.model.FastOrigin
 import dev.kityr.homeostasis.domain.model.Meal
@@ -261,7 +262,18 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("stats-weight-chart").assertIsDisplayed()
         composeRule.onNodeWithText("BMI ", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("stats-intake-bars").assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-intake-quantiles").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-intake-rolling").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-intake-adherence").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-intake-weekday").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("average").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-fast-quantiles").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-streak").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("current 1 $MIDDLE_DOT longest 1")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-fast-trend").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stats-fast-weekday").performScrollTo().assertIsDisplayed()
     }
 
     @Test

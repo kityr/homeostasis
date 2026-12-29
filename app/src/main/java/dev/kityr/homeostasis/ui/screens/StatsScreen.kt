@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.kityr.homeostasis.domain.budget.DayStatus
+import dev.kityr.homeostasis.domain.time.Weekday
 import dev.kityr.homeostasis.domain.time.shortName
 import dev.kityr.homeostasis.ui.components.PathChart
 import dev.kityr.homeostasis.ui.components.SegmentedMeter
@@ -111,6 +112,41 @@ fun StatsScreen(state: UiState) {
                         },
                     )
                     Text(stats.intake.weekDetail, style = DetailStyle, color = HomeostasisColors.muted)
+                    if (stats.intake.loggedDays > 0) {
+                        StatTripleRow(
+                            labels = listOf("p25", "median", "p75"),
+                            values = listOf(
+                                stats.intake.p25Text,
+                                stats.intake.medianText,
+                                stats.intake.p75Text,
+                            ),
+                            testTag = "stats-intake-quantiles",
+                        )
+                        StatPairRow(
+                            "7-day avg",
+                            stats.intake.rollingAvgText,
+                            testTag = "stats-intake-rolling",
+                        )
+                        Text(
+                            stats.intake.rollingTrendText,
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                        )
+                        StatPairRow(
+                            "on budget",
+                            stats.intake.adherenceText,
+                            testTag = "stats-intake-adherence",
+                        )
+                        Text(
+                            "avg kcal by weekday",
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                        )
+                        WeekdayBars(
+                            values = stats.intake.weekdayAvgKcal.map { (it ?: 0.0).toFloat() },
+                            testTag = "stats-intake-weekday",
+                        )
+                    }
                 }
             }
 
@@ -125,6 +161,46 @@ fun StatsScreen(state: UiState) {
                     )
                     SegmentedMeter(progress = (stats.fasts.adherencePercent / 100.0).toFloat())
                     Text(stats.fasts.countText, style = DetailStyle, color = HomeostasisColors.muted)
+                    if (stats.fasts.hasFasts) {
+                        StatTripleRow(
+                            labels = listOf("p25", "median", "p75"),
+                            values = listOf(
+                                stats.fasts.p25Text,
+                                stats.fasts.medianText,
+                                stats.fasts.p75Text,
+                            ),
+                            testTag = "stats-fast-quantiles",
+                        )
+                        StatPairRow(
+                            "streak",
+                            stats.fasts.streakText,
+                            testTag = "stats-streak",
+                        )
+                        Text(
+                            stats.fasts.streakDetail,
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                        )
+                        StatPairRow(
+                            "4-week avg",
+                            stats.fasts.recentAvgText,
+                            testTag = "stats-fast-trend",
+                        )
+                        Text(
+                            stats.fasts.trendText,
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                        )
+                        Text(
+                            "fast days by weekday",
+                            style = DetailStyle,
+                            color = HomeostasisColors.muted,
+                        )
+                        WeekdayBars(
+                            values = stats.fasts.weekdayCounts.map { it.toFloat() },
+                            testTag = "stats-fast-weekday",
+                        )
+                    }
                 }
             }
 
@@ -141,14 +217,90 @@ fun StatsScreen(state: UiState) {
 }
 
 @Composable
-private fun StatPairRow(label: String, value: String) {
+private fun StatPairRow(label: String, value: String, testTag: String? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { if (testTag != null) it.testTag(testTag) else it },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(label, style = DetailStyle, color = HomeostasisColors.muted)
         Text(value, style = BodyStyle, color = HomeostasisColors.text)
+    }
+}
+
+@Composable
+private fun StatTripleRow(
+    labels: List<String>,
+    values: List<String>,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        labels.forEachIndexed { index, label ->
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = DetailStyle, color = HomeostasisColors.muted)
+                Text(
+                    values.getOrElse(index) { "" },
+                    style = BodyStyle,
+                    color = HomeostasisColors.text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekdayBars(values: List<Float>, testTag: String) {
+    val labels = Weekday.entries.map { it.shortName }
+    val maxValue = values.maxOrNull()?.coerceAtLeast(0f) ?: 0f
+    val scale = if (maxValue <= 0f) 1f else maxValue
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        values.forEachIndexed { index, value ->
+            val ratio = (value / scale).coerceIn(0f, 1f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = 2.dp)
+                        .background(HomeostasisColors.border),
+                ) {
+                    if (ratio > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight(ratio)
+                                .background(HomeostasisColors.bright),
+                        )
+                    }
+                }
+                Text(
+                    labels.getOrElse(index) { "" },
+                    style = DetailStyle,
+                    color = HomeostasisColors.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 

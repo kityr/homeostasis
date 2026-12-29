@@ -47,7 +47,7 @@ architecture or workflow changes.
 - M0–M8 complete: full Kotlin/Compose app, schema-compatible SQLite store,
   JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
-- Latest verification: 194 JVM unit tests, 42 instrumented tests including 9
+- Latest verification: 203 JVM unit tests, 42 instrumented tests including 9
   golden screenshots on Pixel 7, lint, debug. Latest published release:
   `v0.4.0` (`versionName = "0.4.0"`, `versionCode = 20000400`).
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
@@ -73,10 +73,13 @@ architecture or workflow changes.
   skip/revisit via Settings → Data → setup wizard), with `onboarding_complete`
   in settings JSON defaulting true for legacy documents. App version `0.4.0`
   tagged and released as `v0.4.0`.
-- Active roadmap: `ROADMAP.md`, starting at **R4 — insights and dashboard
-  composition** (F4 includes F12; F13 dashboard height pass). F12 was folded
-  into F4 as a stats-only fast-day streak with a 1-day grace period; no
-  dashboard streak/gamification. Feedback items F1–F17 are tracked there with
+- **R4 F4+F12 complete** — pure `domain/stats/Insights.kt` quantiles/trends/
+  weekday + intake adherence and the stats-only fast-day streak with a 1-day
+  grace period (backfilled fasts count; no dashboard streak/gamification);
+  rendered in `StatsScreen`, stats golden refreshed. **F13 deferred
+  indefinitely** pending a user-designed dashboard arrangement.
+- Active roadmap: `ROADMAP.md` — R4 has only deferred F13 remaining; next up
+  is **R5 — release hardening**. Feedback items F1–F17 are tracked there with
   milestones and open decisions.
 
 ## Build, test, lint (this machine)

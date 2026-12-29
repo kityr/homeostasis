@@ -158,8 +158,10 @@ disabled independently; reset is confirm-gated and tested.
 
 ### R4 — Insights and dashboard composition
 **Goal:** reward data-focused users without cluttering the home screen.
+Status: F4+F12 complete; F13 deferred indefinitely (dashboard arrangement
+to be redesigned later).
 
-- [ ] **F4 + F12** Add nerd statistics (stats-only streak, no dashboard
+- [x] **F4 + F12** Add nerd statistics (stats-only streak, no dashboard
       streak):
       - Fasting: completed fast count + fast-day count, current/longest
         fast-day streak with a 1-day grace period, quantiles (p25/p50/p75),
@@ -174,14 +176,14 @@ disabled independently; reset is confirm-gated and tested.
       Implement aggregations in pure `domain/stats` with fixed-`now` tests;
       render as compact segments/cards in `StatsScreen`, respecting feature
       toggles.
-- [ ] **F13** Dashboard height pass: fit the primary actions on a typical
-      Pixel 7 screen without scroll using compact card spacing; check
-      populated/empty (chart/no-chart) and both units. Streak is not added to
-      the dashboard.
+- [ ] **F13** Dashboard height pass — **deferred indefinitely** by user
+      decision: the dashboard element arrangement will be reconsidered
+      separately later; no dashboard compaction or streak section for now.
 - [ ] Update screenshot goldens and UI tests.
 
 **Exit:** streak rule documented/tested (incl. grace + backfill); stats have
-quantile + trend tests; dashboard layout verified on Pixel 7 / screenshot.
+quantile + trend tests; F13 deferred pending a later dashboard arrangement
+pass.
 
 ### R5 — Release hardening
 - [ ] Versioned release tag + signed build notes; verify upgrade from current
@@ -203,6 +205,8 @@ procedure.
 
 ## Decisions to confirm before/while building
 
+- **F13 dashboard height:** deferred indefinitely — user will propose a better
+  element arrangement; do not compact the dashboard meanwhile.
 - **F12 streak:** resolved — stats only (not dashboard); fast-day chains with
   a 1-day grace period (gaps of ≤ 2 days), timezone-safe via captured offsets,
   backfilled fasts count and rejoin broken chains. Counts fast days (one per

@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R3 complete** |
-| Unit tests | **194 green** (`testDebugUnitTest`)
+| Milestone | **M0–M8 complete; R1–R4 (F4+F12) complete; F13 deferred** |
+| Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
-| Lint | `:app:lintDebug` green (0 errors, 15 pre-existing warnings) |
+| Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |
 | UI tests | **42 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-28 (R3: 194 JVM, 42 instrumented/goldens) |
+| Last verified | 2026-12-29 (R4 F4+F12: 203 JVM, 42 instrumented/goldens) |
 
 ## Milestones
 
@@ -327,6 +327,30 @@ specified in `SPEC.md`.
   device build was debug-keystore-signed, so the first release-key install
   requires uninstall/reinstall + backup restore.
 
+### R4 — Insights and dashboard composition (F4+F12 complete; F13 deferred)
+- **F4 + F12 complete:** added pure `domain/stats/Insights.kt` aggregations:
+  linear-interpolated quantiles (p25/p50/p75 + mean), fast-day streak with a
+  1-day grace period (gaps of ≤2 days), current/longest streak, fast days by
+  weekday, completed fasts by weekday, 4-week vs prior 4-week duration trend,
+  and intake insights (daily-intake quantiles, 7-day vs prior-7-day rolling
+  average, current-ISO-week on-budget adherence, average intake by weekday).
+- Stats UI extends the INTAKE and FASTS cards with compact p25/median/p75
+  segments, 7-day avg + prior comparison, on-budget adherence, weekday bars,
+  4-week fast average/trend, and the stats-only streak readout (`current`/`none`
+  + `longest` + fast-day count, "1 day grace"). Streak deliberately not added
+  to the dashboard; backfilled stored fasts count and rejoin broken chains.
+  Feature toggles still hide cards; empty states unchanged.
+- Added `InsightsTest` (quantiles, streak grace/break/duplicate days, window
+  averages, intake adherence/weekday) and extended `StatsTest` (fast quantiles
+  /streak/weekday/trend, captured-offset fast-day bucketing, backfill rejoin,
+  intake quantiles/rolling/adherence/weekday, rounding-aware quantiles).
+- Refreshed `stats-390x844.png` golden and extended `statsScreenPopulated`
+  UI assertions for the new insight blocks. No dashboard layout changes.
+- **F13 deferred indefinitely** by user decision: dashboard element
+  arrangement will be redesigned separately later; compaction reverted.
+- R4 verification: 203 JVM unit tests, 42 instrumented tests on Pixel 7
+  (incl. 9 goldens), lint (0 errors, 22 pre-existing warnings), debug build.
+
 ### Release v0.4.0
 - `v0.4.0` tag created at the R3 completion commit and released via the
   auto-release workflow; latest published release is `Homeostasis v0.4.0`
@@ -334,10 +358,11 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R4 — insights and dashboard composition in `ROADMAP.md` (F4 stats including
-the F12 stats-only streak, F13 dashboard height pass). Current tag/release is
-`v0.4.0`. See `RELEASING.md` for the release flow and `MIGRATION.md` for the
-historical cutover notes.
+R4 F4/F12 landed (insights + stats-only streak). F13 dashboard height pass is
+deferred indefinitely pending the user's own dashboard arrangement redesign.
+R5 — release hardening is the next milestone in `ROADMAP.md`. Current
+tag/release is `v0.4.0`. See `RELEASING.md` for the release flow and
+`MIGRATION.md` for the historical cutover notes.
 
 ## Known caveats / deferred
 

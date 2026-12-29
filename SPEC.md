@@ -164,11 +164,27 @@ Two modes, chosen in settings:
 - Profile sits at the top; Data sits at the very bottom. Settings use a pinned
   bottom cancel/save bar.
 
-### 3.8 Statistics screen (planned)
+### 3.8 Statistics screen
 
-- Weight chart with raw points, trend, band, goal line.
-- Daily intake bars vs budget + weekly totals.
-- Fast duration history (average, longest, adherence) + BMI.
+- Weight chart with raw points, trend, band, goal line + BMI and healthy range.
+- Daily intake bars vs budget + weekly totals; intake insights: daily-intake
+  quantiles (p25 / median / p75), 7-day rolling average vs prior 7 days,
+  current-week on-budget adherence (days at/under daily budget among days with
+  logged intake in the current ISO week), and average intake by weekday.
+- Fast duration history (average, longest, adherence) + duration quantiles
+  (p25 / median / p75), completed fast count and fast-day count, fast days by
+  weekday, 4-week average duration vs prior 4 weeks, and the streak readout.
+- Streak rule (stats only — deliberately not shown on the dashboard):
+  - A fast day is a local calendar day with at least one completed fast,
+    using the fast start's captured offset; multiple fasts on one day count
+    once. Open fasts are excluded.
+  - Chains tolerate a gap of up to 2 days between fast days (1 missed day
+    grace). `current` is the chain ending at the most recent fast day when
+    today is at most 2 days after it, otherwise 0; `longest` is the largest
+    chain length. Backfilled stored fasts count normally, so adding a fast on
+    a missed day rejoins a broken chain.
+- Respect feature toggles (weighing/calories/fasting sections hidden when
+  disabled).
 
 ### 3.9 Health platform integration (planned)
 
@@ -388,6 +404,15 @@ threshold **12 h**; presets **12/14/16/18/20/24 h**.
   NoMeals state.
 - **Backfill validation:** entries must not be in the future; fast end must be
   ≥ start; end may be omitted (open fast). Stopping a fast requires end ≥ start.
+- **Insight statistics:** quantiles use linear interpolation on the sorted
+  values at position `p * (n - 1)` for p25/p50/p75; mean is arithmetic.
+  Intake insights use calorie-rounded daily totals when rounding is enabled and
+  ignore future days. Rolling windows are relative to `now` local date
+  (7-day for intake, 28-day for fast duration) and compared with the preceding
+  window of the same size; future records are excluded. Fast-day bucketing and
+  weekday distribution use the fast start's captured-offset local date.
+  Fast-day streaks allow gaps of ≤2 days (1 missed day); a current streak stays
+  alive through the grace day after the latest fast day, then resets to 0.
 
 ### 4.6 Units
 
@@ -692,6 +717,9 @@ The dashboard must render meaningfully with zero data:
 - Daily intake bars vs daily budget + weekly totals.
 - Fast duration history: average, longest, adherence (% of days meeting
   target or threshold), BMI with category.
+- Insights (implemented; see §3.8): fast/intake quantiles, rolling/4-week
+  trends, weekday distributions, weekly intake adherence, and the stats-only
+  fast-day streak with a 1-day grace period.
 
 ### 8.3 Platform bridges
 
