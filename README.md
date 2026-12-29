@@ -1,55 +1,68 @@
 # Homeostasis
 
-Intermittent fasting, calorie budgeting, and weight trending in one minimal
-monochrome Android app.
+A minimal, monochrome, terminal-flavoured Android app for intermittent fasting,
+calorie budgeting, and weight trending — all in one place.
 
-The final stack is Kotlin + Jetpack Compose, backed by SQLite on-device. It
-keeps the existing database, settings, backup, and Zero archive formats
-compatible so existing data carries over. The product behaviour is specified in
-[`SPEC.md`](SPEC.md); status and next steps live in [`PROGRESS.md`](PROGRESS.md)
-and [`ROADMAP.md`](ROADMAP.md).
+Homeostasis is built for people who want their health data on their own device,
+in a format they can read, back up, and move around. It is deliberately quiet:
+square corners, 1 px borders, Lora and JetBrains Mono type, no icons, no
+gamification, no accounts.
 
-## Current status
+## What it does
 
-- **Initial app complete** — Kotlin + Jetpack Compose UI with the custom TUI
-  design system, SQLite store, JSON backup + Zero import/export (ZipCrypto),
-  Health Connect, SAF, VLM Analysis HTTP/image flows, all screens and sheets,
-  Lora + JetBrains Mono typography, adaptive launcher icon, and a dark
-  splash/launch theme.
-- **R3 complete** — feature toggles (fasting/weighing/calories), guarded
-  data reset, and first-run onboarding with backup/Zero restore.
-- **Tests:** 194 JVM unit tests green; 42 instrumented tests green on Pixel 7
-  (including 9 golden screenshot comparisons); lint, debug, and minified
-  release builds green.
-- **Cutover:** release APK installed over the previous app on Pixel 7; device
-  data flows and existing-database migration verified. See
-  [`MIGRATION.md`](MIGRATION.md).
+- **Fasting** — a classic fasting timer or a meal-log mode, whichever fits how
+  you track.
+- **Calories** — daily budgeting, meal logging, and optional VLM analysis of
+  meals from a photo or a written description. Estimates are never saved
+  automatically.
+- **Weight** — history and trend tracking, including Health Connect import,
+  with the ability to delete individual measurements.
+- **Insights** — stats and trends across fasts, meals, and weighings.
+- **Yours to keep** — everything lives in on-device SQLite. Export and import
+  JSON backups, import/export Zero archives (ZipCrypto), and use SAF for file
+  access. Existing database, settings, and backup formats stay compatible.
 
-## Build and test
+Not every part has to be on: fasting, weighing, and calorie counting can each
+be switched off from settings. A short first-run flow sets up your profile,
+chooses features and fasting mode, and can restore an existing backup.
 
-All compilation and tests run inside the `homeostasis-box` distrobox:
+## Build
+
+Requires JDK 17 and the Android SDK (`compileSdk`/`targetSdk` 36, `minSdk` 26).
 
 ```sh
-./scripts/gradle-in-box.sh testDebugUnitTest :app:assembleDebug --console=plain
-./scripts/gradle-in-box.sh :app:lintDebug
+./gradlew :app:assembleDebug
+./gradlew testDebugUnitTest
+./gradlew :app:lintDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+On machines that keep Android tooling inside a distrobox, the repository ships a
+wrapper that pins `JAVA_HOME` and `ANDROID_HOME`:
 
-See [`AGENTS.md`](AGENTS.md) for the per-session bootstrap and
-[`AGENT.md`](AGENT.md) for architecture, conventions, and toolchain paths.
+```sh
+./scripts/gradle-in-box.sh :app:assembleDebug --console=plain
+./scripts/gradle-in-box.sh testDebugUnitTest --console=plain
+```
 
-## Layout
+The debug APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
 
-- `app/` — Android application (`ui/`, `domain/`, `data/`, `platform/`)
-- `SPEC.md` — product and design specification (behavioural source of truth)
-- `PLAN.md` — original development milestones with acceptance criteria
-- `PROGRESS.md` — living completion log
-- `ROADMAP.md` — post-cutover feedback themes and milestones
-- `VERSIONING.md` — app, schema, settings, and backup version policy
-- `RELEASING.md` — release keystore/secrets setup and tag-driven release flow
-- `AGENTS.md`, `AGENT.md` — session bootstrap and architecture/conventions
-- `scripts/gradle-in-box.sh` — Gradle wrapper run inside the build distrobox
-- `LICENSE` — GPL-3.0 app license
-- `OFL.txt`, `OFL-Lora.txt` — JetBrains Mono and Lora (SIL OFL 1.1) licenses
-- `MIGRATION.md` — cutover, signing, and migration notes
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `app/` | Android app — `ui/`, `domain/`, `data/`, `platform/` |
+| `SPEC.md` | Product and design specification |
+| `ROADMAP.md` | Feedback themes and what's coming next |
+| `PROGRESS.md` | What's been built and verified |
+| `AGENT.md` | Architecture, conventions, and toolchain notes |
+| `RELEASING.md` | Signing setup and the tag-driven release flow |
+| `VERSIONING.md` | Version policy for app, schema, settings, and backups |
+| `MIGRATION.md` | Cutover and data migration notes |
+
+## License
+
+Homeostasis is free software, licensed under the
+[GNU General Public License v3.0](LICENSE).
+
+The bundled fonts are under the SIL Open Font License 1.1 — see
+[`OFL.txt`](OFL.txt) and [`OFL-Lora.txt`](OFL-Lora.txt).
