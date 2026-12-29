@@ -327,12 +327,16 @@ specified in `SPEC.md`.
   device build was debug-keystore-signed, so the first release-key install
   requires uninstall/reinstall + backup restore.
 
+### Release v0.4.0
+- `v0.4.0` tag created at the R3 completion commit and released via the
+  auto-release workflow; latest published release is `Homeostasis v0.4.0`
+  (`versionCode 20000400`).
+
 ## Next up
 
-R4 — insights and dashboard composition in `ROADMAP.md` (F4 stats, F12
-streak, F13 dashboard height pass). Current build is `0.4.0` (unreleased);
-latest published release remains `v0.3.0` (`Homeostasis v0.3.0` GitHub
-Release). See `RELEASING.md` for the release flow and `MIGRATION.md` for the
+R4 — insights and dashboard composition in `ROADMAP.md` (F4 stats including
+the F12 stats-only streak, F13 dashboard height pass). Current tag/release is
+`v0.4.0`. See `RELEASING.md` for the release flow and `MIGRATION.md` for the
 historical cutover notes.
 
 ## Known caveats / deferred

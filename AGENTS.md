@@ -49,7 +49,7 @@ architecture or workflow changes.
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
 - Latest verification: 194 JVM unit tests, 42 instrumented tests including 9
   golden screenshots on Pixel 7, lint, debug. Latest published release:
-  `v0.3.0`; current build `0.4.0` (unreleased).
+  `v0.4.0` (`versionName = "0.4.0"`, `versionCode = 20000400`).
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
@@ -59,7 +59,7 @@ architecture or workflow changes.
   signing env vars `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`,
   `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` are required for signed local
   release builds; GitHub secrets hold the base64 keystore and passwords
-  (configured; `v0.3.0` published).
+  (configured; `v0.3.0` and `v0.4.0` published).
 - **R1 complete** — F11 weight-delete/trend bug fixed (stale Health Connect
   weight no longer merged as a trend sample), derived-view invalidation audit
   covered, versioning set up (`VERSIONING.md`, Settings footer), CI added.
@@ -71,10 +71,13 @@ architecture or workflow changes.
   guarded data reset with scope + typed `RESET` confirmation, and four-step
   onboarding (profile → features → fasting mode → optional backup/Zero restore,
   skip/revisit via Settings → Data → setup wizard), with `onboarding_complete`
-  in settings JSON defaulting true for legacy documents. App version `0.4.0`.
+  in settings JSON defaulting true for legacy documents. App version `0.4.0`
+  tagged and released as `v0.4.0`.
 - Active roadmap: `ROADMAP.md`, starting at **R4 — insights and dashboard
-  composition**. Feedback items F1–F17 are tracked there with milestones and
-  open decisions.
+  composition** (F4 includes F12; F13 dashboard height pass). F12 was folded
+  into F4 as a stats-only fast-day streak with a 1-day grace period; no
+  dashboard streak/gamification. Feedback items F1–F17 are tracked there with
+  milestones and open decisions.
 
 ## Build, test, lint (this machine)
 

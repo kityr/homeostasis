@@ -34,11 +34,13 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 
 ### 5. Insights and dashboard composition
 - **F4** — More statistics for data nerds: quantiles, trends, etc. for fasts
-  and meals.
-- **F12** — Track a streak on the main page.
-- **F13** — Main page is slightly too long to fit without scrolling; either
-  make it fit or make the scroll justified (e.g. with a new section such as
-  streak).
+  and meals. Includes **F12** (folded in): stats-only streak metrics — fasts
+  logged count plus current/longest unbroken fast-day streak. Deliberately
+  **not** on the dashboard (no gamification); streak allows a 1-day grace
+  period (one missed day) and backfilled fasts count, so filling a missed day
+  rejoins the streak.
+- **F13** — Main page is slightly too long to fit without scrolling; make the
+  primary dashboard actions fit on a typical Pixel 7 screen without scroll.
 
 ### 6. Correctness and trust
 - **F11** — Deleting old weight measurements removed them from history but not
@@ -157,26 +159,29 @@ disabled independently; reset is confirm-gated and tested.
 ### R4 — Insights and dashboard composition
 **Goal:** reward data-focused users without cluttering the home screen.
 
-- [ ] **F4** Add nerd statistics:
-      - Fasting: streak, longest, quantiles (p25/p50/p75), mean/median,
-        distribution by weekday or month, trend over time.
-      - Meals/calories: intake quantiles, rolling average/trend, weekly
-        adherence, day-of-week patterns.
+- [ ] **F4 + F12** Add nerd statistics (stats-only streak, no dashboard
+      streak):
+      - Fasting: completed fast count + fast-day count, current/longest
+        fast-day streak with a 1-day grace period, quantiles (p25/p50/p75),
+        mean/median duration, distribution by weekday, 4-week trend over time.
+      - Meals/calories: daily-intake quantiles (p25/p50/p75, median/mean),
+        7-day rolling average/trend, weekly on-budget adherence, day-of-week
+        patterns.
+      - Streak rule: a fast day is a local start day with a completed fast
+        (captured offset); chains allow gaps of at most 2 days (1 missed day);
+        current streak stays alive through the grace day after the latest
+        fast day and resets to 0 after that. Backfilled stored fasts count.
       Implement aggregations in pure `domain/stats` with fixed-`now` tests;
       render as compact segments/cards in `StatsScreen`, respecting feature
       toggles.
-- [ ] **F12** Add a streak metric (likely logging/fasting/adherence streak —
-      define exact rule, timezone-safe via captured offsets, grace/backfill
-      behavior) and show it on the dashboard and stats.
-- [ ] **F13** Dashboard height pass: target fitting the primary actions on a
-      typical Pixel 7 screen without scroll, or, if the content genuinely
-      deserves scrolling, make the scroll justified (e.g. streak summary,
-      compact card layout, collapsible chart; respect feature toggles). Check
-      with/without health and chart sections, and in both units.
+- [ ] **F13** Dashboard height pass: fit the primary actions on a typical
+      Pixel 7 screen without scroll using compact card spacing; check
+      populated/empty (chart/no-chart) and both units. Streak is not added to
+      the dashboard.
 - [ ] Update screenshot goldens and UI tests.
 
-**Exit:** streak rule documented/tested; stats have quantile + trend tests;
-dashboard layout verified on target device/screenshot.
+**Exit:** streak rule documented/tested (incl. grace + backfill); stats have
+quantile + trend tests; dashboard layout verified on Pixel 7 / screenshot.
 
 ### R5 — Release hardening
 - [ ] Versioned release tag + signed build notes; verify upgrade from current
@@ -198,6 +203,10 @@ procedure.
 
 ## Decisions to confirm before/while building
 
+- **F12 streak:** resolved — stats only (not dashboard); fast-day chains with
+  a 1-day grace period (gaps of ≤ 2 days), timezone-safe via captured offsets,
+  backfilled fasts count and rejoin broken chains. Counts fast days (one per
+  local day), alongside total completed fasts logged.
 - **F5 toggles:** resolved — hide-only UI plus gated health reads/writes and
   AI entry points; existing records retained; calories off falls back to
   classic fasting and hides meal-derived fasts; weighing off hides
