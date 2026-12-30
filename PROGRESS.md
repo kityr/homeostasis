@@ -7,7 +7,7 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R6 complete; F13+F17 deferred** |
+| Milestone | **M0–M8 complete; R1–R6 complete; R7 (0.5.0) planned; F13+F17 deferred** |
 | Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |
@@ -398,11 +398,19 @@ workflow, CI gates, and the release/versioning docs all shipped during R1–R4
 on-device upgrade check between signed releases.
 
 R6 landed: **F15** multi-line VLM description field and **F16** spring rewind
-on fasting timer reset. Remaining roadmap items are the indefinitely deferred
-F13 (dashboard height) and F17 (spinning-wheel homage line). Current
-tag/release is `v0.4.0`; next release needs a version bump (`appVersionName`)
-so the auto-release workflow tags the R5/R6 work. See `RELEASING.md` for the release flow and
-`MIGRATION.md` for the historical cutover notes.
+on fasting timer reset. Current tag/release is `v0.4.0`, so R4 (F4+F12) and R6
+are landed on `master` but **unreleased**.
+
+R7 is planned in `ROADMAP.md` as the **0.5.0** release, folding in those
+unreleased R4/R6 commits plus the third feedback round: F18 timestamped backup
+export names (`hs-YYMMDD-HHMM.json`), F19 date picker for date fields, F20
+settings menu restructure, F21 press feedback for all buttons/chips/nav
+entries, F22 history day navigator. Bump `appVersionName` to `0.5.0` only
+after R7 lands — pushing a version bump to `master` auto-tags and publishes.
+Open decisions for F18–F22 are listed in `ROADMAP.md`. Remaining deferred
+items are F13 (dashboard height) and F17 (spinning-wheel homage line). See
+`RELEASING.md` for the release flow and `MIGRATION.md` for the historical
+cutover notes.
 
 ## Known caveats / deferred
 

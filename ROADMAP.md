@@ -63,6 +63,28 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 > F15–F16 come from the second feedback round and are scheduled as R6; F17 is
 > deferred indefinitely.
 
+### 9. Everyday ergonomics (third feedback round)
+- **F18** — Backup export is offered as `homeostasis-backup.json`; make it a
+  short, glanceable timestamped name with a Homeostasis marker, e.g.
+  `hs-301226-1000.json` (date + time, `hs-` prefix).
+- **F19** — Birth date is a typed `YYYY-MM-DD` string, and the format is
+  ambiguous at a glance (which of day/month comes first). Replace date entry
+  with a date picker widget.
+- **F20** — Settings is getting long to scroll; restructure it into a proper
+  settings menu.
+- **F21** — Press feedback is inconsistent: bright (white) buttons show none
+  (their press overlay is white on white), and dark controls such as inactive
+  bottom-nav entries do not react either. Every pressable control should
+  visibly respond — e.g. the outline thickens.
+- **F22** — History is one huge scroll. Add day navigation: a date selector
+  that narrows the list to one day and/or a bottom day bar with arrow buttons
+  stepping one day at a time, a centre date readout that opens a date picker
+  to teleport to any day.
+
+> F15–F16 (second round) are complete as R6; F18–F22 (third round) are
+> scheduled as R7 and ship together with the already-landed R4/R6 work in
+> **0.5.0**.
+
 ## Milestones
 
 ### R1 — Trustworthy baseline (CI + bug audit) ✅
@@ -235,6 +257,65 @@ Status: F15 + F16 done; F17 deferred indefinitely.
       decelerating, no overshoot, settles at new length). No layout change to
       existing goldens (all 9 unchanged). `SPEC.md` updated.
 
+### R7 — Ergonomics and navigation polish (release 0.5.0)
+**Goal:** fold the third feedback round in with the unreleased R4 (F4+F12) and
+R6 (F15+F16) work and ship the lot as `0.5.0`. Status: todo.
+
+- [ ] **F18** Timestamped backup export names. `dataExportBackup` currently
+      passes the fixed `DataFileKind.JSON_BACKUP.defaultName`
+      (`homeostasis-backup.json`) to the SAF picker; suggest
+      `hs-<YYMMDD>-<HHMM>.json` (e.g. `hs-301226-1000.json`) instead, built by
+      a pure helper from an injected `now` (local time using the captured
+      offset, never a clock read in `domain/`). Keep `defaultName` for the
+      read/picker fallback, and leave the backup JSON body and version
+      untouched.
+- [ ] **F19** Date picker for date fields. Replace free-text `YYYY-MM-DD`
+      entry for `SettingsField.BIRTH_DATE` (and, per the decision below,
+      `TARGET_DATE`) with a picker sheet that writes the same ISO `LocalDate`
+      into the draft. Preferred: a freestylable TUI-styled picker that fits
+      the monochrome design; Material's calendar grid is acceptable only if
+      restyled to match (palette, square corners, 1 px borders, type) and it
+      measurably beats the freestyle option UX-wise. Keep the existing
+      validation bounds (no future birth date, age ≤ 150) and keep
+      parse/format in the form layer so flat-key draft storage and
+      `SettingsForm` tests stay unchanged; drop the date-character text
+      filters where the field is no longer typed.
+- [ ] **F20** Settings menu restructure. `SettingsScreen` is a single scroll
+      of nine cards (Profile, Features, Health, Goal, Units, Calories,
+      Fasting, VLM Analysis, Data) plus the pinned save bar. Split it into a settings index
+      that opens one compartment per page (or the shape chosen below) with
+      back navigation, preserving the explicit-save draft semantics and the
+      pinned cancel/save bar. Keep or migrate the `settings-*` test tags and
+      refresh the settings golden.
+- [ ] **F21** Press feedback for all controls. `TuiButton` draws a white
+      overlay on press (invisible on bright/primary buttons), `TuiChip` has no
+      pressed state, and bottom-nav entries use `indication = null` with no
+      state. Give buttons, chips, nav entries (and other clickables that opt
+      out of ripple) a shared press visual driven by `collectIsPressedAsState`:
+      **inversion** (bright ↔ dark/normal foreground-background swap on press),
+      no ripple, with UI assertions for the pressed state.
+- [ ] **F22** History day navigator. `HistoryScreen` is one long capped scroll
+      (`HISTORY_MAX_VISIBLE` + "more" hint). Add a bottom day bar: arrow
+      buttons step one day back/forward, the centre reads the selected day (or
+      `all days`) and opens the F19 date picker to teleport anywhere;
+      selecting a day narrows the visible list to that local day across the
+      enabled tabs via a pure day-filter helper in `domain/history`. Keep the
+      add buttons and tab chips above the list.
+- [ ] Tests/docs: pure tests for backup name and history day filtering;
+      settings/picker tests; UI tests for settings navigation, press states,
+      and day stepping; refresh affected goldens; update `SPEC.md` §3.5, §3.7,
+      §7.2, §8.1 and `README.md`.
+- [ ] Release `0.5.0`: bump `appVersionName` to `0.5.0` (`versionCode
+      20000500`) **last**, once F18–F22 are on `master` — pushing the bump
+      auto-tags `v0.5.0` and publishes through `release.yml`, folding in the
+      already-landed but unreleased R4 (F4+F12) and R6 (F15+F16) commits. Do
+      not bump early or the workflow will publish an unfinished release.
+
+**Exit:** backup exports are timestamp-named; date fields use the picker;
+settings fit without a long scroll; every pressable control responds visually;
+history can be navigated by day; JVM + instrumented/golden tests green;
+`v0.5.0` published with the R4/R6/R7 contents.
+
 ## Dependencies and suggested order
 
 1. **R1** first: CI and the weight-delete regression make every later change
@@ -245,9 +326,37 @@ Status: F15 + F16 done; F17 deferred indefinitely.
 4. **R4** then R5 (retired — release hygiene now lives in `RELEASING.md`).
 5. **R6** is independent of data shape and can start anytime; goldens must be
    refreshed for the motion/field changes.
+6. **R7** ships 0.5.0: F19 (date picker) should land before F22, which reuses
+   it for the history day bar; F21 touches shared primitives, so do it before
+   refreshing goldens/screens in F20/F22. Bump `appVersionName` only after all
+   R7 items land.
 
 ## Decisions to confirm before/while building
 
+- **F18 backup filename:** confirm `hs-<YYMMDD>-<HHMM>.json` (local time of
+  export, 24-hour clock) and what happens when two exports land in the same
+  minute (accept the SAF overwrite prompt vs. add seconds). Also: should the
+  Zero `.zip` export get the same `hs-` timestamp treatment or stay
+  `zero-fasting-data.zip`?
+- **F19 picker scope and shape:** resolved — Material's calendar grid is
+  allowed *if* it is themed to the monochrome design and beats a freestyle
+  picker on UX; otherwise prefer a freestyle TUI picker. Remaining: birth date
+  only or `TARGET_DATE` too (likely both), layout details for the freestyle
+  option (year/month/day stepper vs. month grid), minimum year, and whether
+  the target date keeps only its past/future notice or gains hard picker
+  bounds.
+- **F20 settings IA:** hub index → one page per compartment vs. collapsible
+  sections on one screen; where the pinned save/cancel bar lives per page;
+  whether Data keeps the setup wizard and guarded reset together.
+- **F21 press visual:** resolved — full inversion on press for buttons, chips,
+  and nav entries (bright surface ↔ dark surface on press), still no ripple.
+  Remaining: whether the transition is instant or a short animation/animated
+  press, and whether disabled controls stay static.
+- **F22 history day navigation:** filter to a single day vs. jump within the
+  full list; default state (`all days` vs. today); bottom day bar vs. top date
+  input (user suggested either — bottom bar preferred); whether the selected
+  day persists across tabs and how it interacts with `HISTORY_MAX_VISIBLE`;
+  wrap or clamp at today; copy for a day with no entries.
 - **F13 dashboard height:** deferred indefinitely — user will propose a better
   element arrangement; do not compact the dashboard meanwhile.
 - **F17 spinning-wheel line:** deferred indefinitely — the F16 rewind effect is

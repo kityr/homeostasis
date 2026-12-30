@@ -81,11 +81,15 @@ architecture or workflow changes.
 - **R5 retired** — release hardening is routine hygiene (`RELEASING.md`), not
   a milestone: versioned auto-release + signed builds + CI shipped in R1–R4,
   `v0.3.0` and `v0.4.0` published.
+- R6 complete — F15 multi-line VLM description field, F16 spring rewind on
+  fasting timer reset; F17 deferred indefinitely.
 - Active roadmap: `ROADMAP.md` — F13 remains deferred indefinitely; next up is
-  **R6**: F15 (multi-line VLM description field), F16 (spring rewind on
-  fasting timer reset); F17 (thin moving time-passing line by the timer) is
-  deferred indefinitely.
-  Feedback items F1–F17 are tracked there with milestones and open decisions.
+  **R7** (F18–F22, third feedback round: timestamped backup filenames, date
+  picker for date fields, settings menu restructure, uniform press feedback,
+  history day navigator), releasing as **0.5.0** together with the unreleased
+  R4 (F4+F12) and R6 (F15+F16) work. Bump `appVersionName` only after R7
+  lands: pushing a bumped version to `master` auto-tags and publishes.
+  Feedback items F1–F22 are tracked there with milestones and open decisions.
 
 ## Build, test, lint (this machine)
 
