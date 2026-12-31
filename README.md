@@ -16,10 +16,14 @@ gamification, no accounts.
   automatically.
 - **Weight** — history and trend tracking, including Health Connect import,
   with the ability to delete individual measurements.
-- **Insights** — stats and trends across fasts, meals, and weighings.
+- **Insights** — stats and trends across fasts, meals, and weighings, plus
+  day-by-day history navigation with a date picker.
 - **Yours to keep** — everything lives in on-device SQLite. Export and import
-  JSON backups, import/export Zero archives (ZipCrypto), and use SAF for file
-  access. Existing database, settings, and backup formats stay compatible.
+  JSON backups with timestamped filenames, import/export Zero archives
+  (ZipCrypto), and use SAF for file access. Existing database, settings, and
+  backup formats stay compatible.
+- **Ergonomics** — a compact settings menu, date pickers for date fields, and
+  consistent pressed feedback on every control.
 
 Not every part has to be on: fasting, weighing, and calorie counting can each
 be switched off from settings. A short first-run flow sets up your profile,

@@ -1,6 +1,7 @@
 package dev.kityr.homeostasis.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.kityr.homeostasis.domain.energy.BMI_PRESET_HIGH
 import dev.kityr.homeostasis.domain.energy.BMI_PRESET_LOW
@@ -39,11 +42,16 @@ import dev.kityr.homeostasis.BuildConfig
 import dev.kityr.homeostasis.ui.components.TuiCard
 import dev.kityr.homeostasis.ui.components.TuiChip
 import dev.kityr.homeostasis.ui.components.TuiErrorLine
+import dev.kityr.homeostasis.ui.components.TuiDateField
 import dev.kityr.homeostasis.ui.components.TuiField
+import dev.kityr.homeostasis.ui.components.rememberTuiPress
+import dev.kityr.homeostasis.ui.components.tuiPressable
 import dev.kityr.homeostasis.ui.form.SettingsField
 import dev.kityr.homeostasis.ui.form.SettingsForm
 import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.SettingsPage
 import dev.kityr.homeostasis.ui.state.UiState
+import dev.kityr.homeostasis.ui.theme.BodyStyle
 import dev.kityr.homeostasis.ui.theme.DetailStyle
 import dev.kityr.homeostasis.ui.theme.FieldLabelStyle
 import dev.kityr.homeostasis.ui.theme.HomeostasisColors
@@ -55,6 +63,7 @@ private const val DATA_HINT = "zero fasting export (.zip) or homeostasis backup 
 @Composable
 fun SettingsScreen(state: UiState, mainState: MainState) {
     val form = state.settingsForm ?: return
+    val page = state.settingsPage
     val scroll = rememberScrollState()
     val requesters = remember {
         List(SettingsField.COUNT) { BringIntoViewRequester() }
@@ -88,17 +97,41 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
             ) {
-                Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
-
-                ProfileCard(form, mainState, requesters)
-                FeaturesCard(form, mainState)
-                HealthCard(form, mainState)
-                if (form.draft.features.weighing) GoalCard(form, mainState, requesters)
-                UnitsCard(form, mainState)
-                if (form.draft.features.calories) CaloriesCard(form, mainState)
-                if (form.draft.features.fasting) FastingCard(form, mainState, requesters)
-                if (form.draft.features.calories) VlmCard(form, mainState, requesters)
-                DataCard(form, mainState, requesters)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("settings", style = WordmarkStyle, color = HomeostasisColors.bright)
+                    if (page != SettingsPage.INDEX) {
+                        TuiChip(
+                            label = "menu",
+                            selected = false,
+                            onClick = mainState::settingsBack,
+                            testTag = "settings-back",
+                        )
+                    }
+                }
+                when (page) {
+                    SettingsPage.INDEX -> SettingsIndex(form, mainState)
+                    SettingsPage.PROFILE -> ProfileCard(form, mainState, requesters)
+                    SettingsPage.FEATURES -> FeaturesCard(form, mainState)
+                    SettingsPage.HEALTH -> HealthCard(form, mainState)
+                    SettingsPage.GOAL -> {
+                        if (form.draft.features.weighing) GoalCard(form, mainState, requesters)
+                    }
+                    SettingsPage.UNITS -> UnitsCard(form, mainState)
+                    SettingsPage.CALORIES -> {
+                        if (form.draft.features.calories) CaloriesCard(form, mainState)
+                    }
+                    SettingsPage.FASTING -> {
+                        if (form.draft.features.fasting) FastingCard(form, mainState, requesters)
+                    }
+                    SettingsPage.VLM -> {
+                        if (form.draft.features.calories) VlmCard(form, mainState, requesters)
+                    }
+                    SettingsPage.DATA -> DataCard(form, mainState, requesters)
+                }
                 Text(
                     "version ${BuildConfig.VERSION_NAME}",
                     style = DetailStyle,
@@ -108,6 +141,83 @@ fun SettingsScreen(state: UiState, mainState: MainState) {
             }
             SettingsActionBar(form, mainState)
         }
+    }
+}
+
+private data class SettingsMenuItem(
+    val page: SettingsPage,
+    val key: String,
+    val label: String,
+    val detail: String,
+)
+
+@Composable
+private fun SettingsIndex(form: SettingsForm, mainState: MainState) {
+    val features = form.draft.features
+    val items = buildList {
+        add(SettingsMenuItem(SettingsPage.PROFILE, "profile", "profile", "birth date, height"))
+        add(SettingsMenuItem(SettingsPage.FEATURES, "features", "features", "fasting, weighing, calories"))
+        if (features.calories || features.weighing) {
+            add(SettingsMenuItem(SettingsPage.HEALTH, "health", "health", "permissions, write-back"))
+        }
+        if (features.weighing) {
+            add(SettingsMenuItem(SettingsPage.GOAL, "goal", "goal", "target, rate or date"))
+        }
+        add(SettingsMenuItem(SettingsPage.UNITS, "units", "units", "metric or imperial"))
+        if (features.calories) {
+            add(SettingsMenuItem(SettingsPage.CALORIES, "calories", "calories", "rounding"))
+        }
+        if (features.fasting) {
+            add(SettingsMenuItem(SettingsPage.FASTING, "fasting", "fasting", "mode, target, threshold"))
+        }
+        if (features.calories) {
+            add(SettingsMenuItem(SettingsPage.VLM, "vlm", "vlm analysis", "endpoint, key, model"))
+        }
+        add(SettingsMenuItem(SettingsPage.DATA, "data", "data", "backup, zero, reset"))
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        items.forEach { item ->
+            SettingsMenuRow(
+                label = item.label,
+                detail = item.detail,
+                onClick = { mainState.settingsOpenPage(item.page) },
+                testTag = "settings-menu-${item.key}",
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    label: String,
+    detail: String,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val press = rememberTuiPress()
+    val background = if (press.pressed) HomeostasisColors.text else HomeostasisColors.surface
+    val foreground = if (press.pressed) HomeostasisColors.background else HomeostasisColors.text
+    val secondary = if (press.pressed) HomeostasisColors.background else HomeostasisColors.muted
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .background(background)
+            .border(
+                HomeostasisDimens.borderWidth,
+                if (press.pressed) HomeostasisColors.bright else HomeostasisColors.border,
+            )
+            .tuiPressable(press, Role.Button, onClick)
+            .padding(horizontal = 12.dp)
+            .testTag(testTag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = BodyStyle, color = foreground)
+        Text(detail, style = DetailStyle, color = secondary)
     }
 }
 
@@ -756,17 +866,28 @@ private fun SettingsFieldRow(
     mainState: MainState,
     requesters: List<BringIntoViewRequester>,
 ) {
-    TuiField(
-        label = form.fieldLabel(index),
-        value = form.fieldText(index),
-        onValueChange = { mainState.settingsUpdateField(index, it) },
-        placeholder = form.fieldPlaceholder(index),
-        focused = form.focus == index,
-        numeric = form.fieldIsNumeric(index),
-        onFocus = { mainState.settingsSetFocus(index) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(requesters[index]),
-        testTag = "settings-field-$index",
-    )
+    val modifier = Modifier
+        .fillMaxWidth()
+        .bringIntoViewRequester(requesters[index])
+    if (form.fieldIsDate(index)) {
+        TuiDateField(
+            label = form.fieldLabel(index),
+            value = form.fieldText(index),
+            onClick = { mainState.openSettingsDatePicker(index) },
+            modifier = modifier,
+            testTag = "settings-field-$index",
+        )
+    } else {
+        TuiField(
+            label = form.fieldLabel(index),
+            value = form.fieldText(index),
+            onValueChange = { mainState.settingsUpdateField(index, it) },
+            placeholder = form.fieldPlaceholder(index),
+            focused = form.focus == index,
+            numeric = form.fieldIsNumeric(index),
+            onFocus = { mainState.settingsSetFocus(index) },
+            modifier = modifier,
+            testTag = "settings-field-$index",
+        )
+    }
 }

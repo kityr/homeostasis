@@ -13,7 +13,7 @@ architecture or workflow changes.
   `targetSdk = 36`, `minSdk = 26`, JVM 17.
 - PostgreSQL is **not** used; persistence is SQLite through a `SqlDriver`
   abstraction over the legacy C `files/homeostasis.db` schema.
-- Current build: `versionName = "0.4.0"`, `versionCode = 20000400` (derived
+- Current build: `versionName = "0.5.0"`, `versionCode = 20000500` (derived
   from the semver policy in `VERSIONING.md`).
 - Existing tests: JVM unit tests (`testDebugUnitTest`) and Compose
   instrumented/golden tests (`app/src/androidTest`).
@@ -26,7 +26,7 @@ architecture or workflow changes.
 | `AGENT.md` | Architecture, dependencies, conventions, build machine notes |
 | `PLAN.md` | Original M0–M8 migration plan (all complete) |
 | `PROGRESS.md` | Living status / detailed completion log |
-| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R6 (done), open decisions |
+| `ROADMAP.md` | Post-cutover feedback themes, milestones R1–R7 (done), open decisions |
 | `VERSIONING.md` | App, DB schema, settings JSON, and backup version policy |
 | `RELEASING.md` | Signing keystore/secrets, tag-driven GitHub release workflow |
 | `MIGRATION.md` | Cutover, signing, device migration notes |
@@ -47,9 +47,9 @@ architecture or workflow changes.
 - M0–M8 complete: full Kotlin/Compose app, schema-compatible SQLite store,
   JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
-- Latest verification: 204 JVM unit tests, 44 instrumented tests including 9
-  golden screenshots on Pixel 7, lint, debug. Latest published release:
-  `v0.4.0` (`versionName = "0.4.0"`, `versionCode = 20000400`).
+- Latest verification: 213 JVM unit tests, 47 instrumented tests including 9
+  golden screenshots on Pixel 7, lint, debug. Latest release: `v0.5.0`
+  (`versionName = "0.5.0"`, `versionCode = 20000500`) once published.
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
@@ -83,13 +83,13 @@ architecture or workflow changes.
   `v0.3.0` and `v0.4.0` published.
 - R6 complete — F15 multi-line VLM description field, F16 spring rewind on
   fasting timer reset; F17 deferred indefinitely.
+- **R7 complete** — F18 timestamped backup names (`hs-YYMMDD-HHMM.json`),
+  F19 TUI date picker for birth/target dates and history teleport, F20
+  settings menu restructure with compartment pages + back navigation, F21
+  shared press inversion with semantics assertions, F22 history bottom day
+  navigator with pure local-day filter; R4/R6/R7 fold into **0.5.0**.
 - Active roadmap: `ROADMAP.md` — F13 remains deferred indefinitely; next up is
-  **R7** (F18–F22, third feedback round: timestamped backup filenames, date
-  picker for date fields, settings menu restructure, uniform press feedback,
-  history day navigator), releasing as **0.5.0** together with the unreleased
-  R4 (F4+F12) and R6 (F15+F16) work. Bump `appVersionName` only after R7
-  lands: pushing a bumped version to `master` auto-tags and publishes.
-  **R8 (F23–F26, 0.6.0)** is roadmapped after R7: energy-balance residual
+  **R8** (F23–F26, 0.6.0): energy-balance residual
   detection with a neutral misreporting notice and an opt-in "ghost calories"
   tracking-correction offset to the daily budget, with confounder guardrails
   (water/glycogen/sodium, menstrual cycle, training, illness/meds/health

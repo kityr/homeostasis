@@ -53,6 +53,9 @@ class SettingsFormTest {
         assertEquals("VLM BASE URL", form.fieldLabel(SettingsField.AI_BASE_URL))
         assertFalse(form.fieldIsNumeric(SettingsField.BIRTH_DATE))
         assertFalse(form.fieldIsNumeric(SettingsField.TARGET_DATE))
+        assertTrue(form.fieldIsDate(SettingsField.BIRTH_DATE))
+        assertTrue(form.fieldIsDate(SettingsField.TARGET_DATE))
+        assertFalse(form.fieldIsDate(SettingsField.HEIGHT))
         assertFalse(form.fieldIsNumeric(SettingsField.AI_BASE_URL))
         assertTrue(form.fieldIsNumeric(SettingsField.HEIGHT))
         assertTrue(form.fieldIsNumeric(SettingsField.RATE))
@@ -63,8 +66,6 @@ class SettingsFormTest {
     @Test
     fun filteringFocusAndBackspace() {
         var form = form()
-        form = form.clearAndType(SettingsField.BIRTH_DATE, "abc2030-x01-02")
-        assertEquals("2030-01-02", form.fieldText(SettingsField.BIRTH_DATE))
         form = form.clearAndType(SettingsField.HEIGHT, "17a5.3.4")
         assertEquals("175.34", form.fieldText(SettingsField.HEIGHT))
         form = form.clearAndType(SettingsField.RATE, "-0.5x-2")
@@ -126,17 +127,17 @@ class SettingsFormTest {
         var form = form()
         val now = settingsNow()
 
-        form = form.clearAndType(SettingsField.BIRTH_DATE, "not-a-date")
+        form = form.replaceFieldText(SettingsField.BIRTH_DATE, "not-a-date")
         var result = form.submit(now)
         assertFalse(result.settings != null)
         assertTrue(result.form.error.contains("birth date"))
-        assertEquals("--", result.form.fieldText(SettingsField.BIRTH_DATE))
+        assertEquals("not-a-date", result.form.fieldText(SettingsField.BIRTH_DATE))
 
-        form = result.form.clearAndType(SettingsField.BIRTH_DATE, "2030-01-01")
+        form = result.form.replaceFieldText(SettingsField.BIRTH_DATE, "2030-01-01")
         result = form.submit(now)
         assertEquals("birth date cannot be in the future", result.form.error)
 
-        form = result.form.clearAndType(SettingsField.BIRTH_DATE, "1992-05-06")
+        form = result.form.replaceFieldText(SettingsField.BIRTH_DATE, "1992-05-06")
             .clearAndType(SettingsField.FAST_THRESHOLD, "20.0")
         result = form.submit(now)
         assertEquals("threshold cannot exceed target", result.form.error)
@@ -147,7 +148,7 @@ class SettingsFormTest {
         assertEquals("height looks out of range", result.form.error)
 
         form = SettingsForm.open(current)
-            .clearAndType(SettingsField.BIRTH_DATE, "1992-05-06")
+            .replaceFieldText(SettingsField.BIRTH_DATE, "1992-05-06")
             .setSex(Sex.FEMALE)
             .setActivity(ActivityLevel.ACTIVE)
             .toggleHealth()

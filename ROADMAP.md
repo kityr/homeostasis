@@ -334,9 +334,9 @@ Status: F15 + F16 done; F17 deferred indefinitely.
 
 ### R7 — Ergonomics and navigation polish (release 0.5.0)
 **Goal:** fold the third feedback round in with the unreleased R4 (F4+F12) and
-R6 (F15+F16) work and ship the lot as `0.5.0`. Status: todo.
+R6 (F15+F16) work and ship the lot as `0.5.0`. Status: done.
 
-- [ ] **F18** Timestamped backup export names. `dataExportBackup` currently
+- [x] **F18** Timestamped backup export names. `dataExportBackup` currently
       passes the fixed `DataFileKind.JSON_BACKUP.defaultName`
       (`homeostasis-backup.json`) to the SAF picker; suggest
       `hs-<YYMMDD>-<HHMM>.json` (e.g. `hs-301226-1000.json`) instead, built by
@@ -344,7 +344,7 @@ R6 (F15+F16) work and ship the lot as `0.5.0`. Status: todo.
       offset, never a clock read in `domain/`). Keep `defaultName` for the
       read/picker fallback, and leave the backup JSON body and version
       untouched.
-- [ ] **F19** Date picker for date fields. Replace free-text `YYYY-MM-DD`
+- [x] **F19** Date picker for date fields. Replace free-text `YYYY-MM-DD`
       entry for `SettingsField.BIRTH_DATE` (and, per the decision below,
       `TARGET_DATE`) with a picker sheet that writes the same ISO `LocalDate`
       into the draft. Preferred: a freestylable TUI-styled picker that fits
@@ -355,32 +355,32 @@ R6 (F15+F16) work and ship the lot as `0.5.0`. Status: todo.
       parse/format in the form layer so flat-key draft storage and
       `SettingsForm` tests stay unchanged; drop the date-character text
       filters where the field is no longer typed.
-- [ ] **F20** Settings menu restructure. `SettingsScreen` is a single scroll
+- [x] **F20** Settings menu restructure. `SettingsScreen` is a single scroll
       of nine cards (Profile, Features, Health, Goal, Units, Calories,
       Fasting, VLM Analysis, Data) plus the pinned save bar. Split it into a settings index
       that opens one compartment per page (or the shape chosen below) with
       back navigation, preserving the explicit-save draft semantics and the
       pinned cancel/save bar. Keep or migrate the `settings-*` test tags and
       refresh the settings golden.
-- [ ] **F21** Press feedback for all controls. `TuiButton` draws a white
+- [x] **F21** Press feedback for all controls. `TuiButton` draws a white
       overlay on press (invisible on bright/primary buttons), `TuiChip` has no
       pressed state, and bottom-nav entries use `indication = null` with no
       state. Give buttons, chips, nav entries (and other clickables that opt
       out of ripple) a shared press visual driven by `collectIsPressedAsState`:
       **inversion** (bright ↔ dark/normal foreground-background swap on press),
       no ripple, with UI assertions for the pressed state.
-- [ ] **F22** History day navigator. `HistoryScreen` is one long capped scroll
+- [x] **F22** History day navigator. `HistoryScreen` is one long capped scroll
       (`HISTORY_MAX_VISIBLE` + "more" hint). Add a bottom day bar: arrow
       buttons step one day back/forward, the centre reads the selected day (or
       `all days`) and opens the F19 date picker to teleport anywhere;
       selecting a day narrows the visible list to that local day across the
       enabled tabs via a pure day-filter helper in `domain/history`. Keep the
       add buttons and tab chips above the list.
-- [ ] Tests/docs: pure tests for backup name and history day filtering;
+- [x] Tests/docs: pure tests for backup name and history day filtering;
       settings/picker tests; UI tests for settings navigation, press states,
       and day stepping; refresh affected goldens; update `SPEC.md` §3.5, §3.7,
       §7.2, §8.1 and `README.md`.
-- [ ] Release `0.5.0`: bump `appVersionName` to `0.5.0` (`versionCode
+- [x] Release `0.5.0`: bump `appVersionName` to `0.5.0` (`versionCode
       20000500`) **last**, once F18–F22 are on `master` — pushing the bump
       auto-tags `v0.5.0` and publishes through `release.yml`, folding in the
       already-landed but unreleased R4 (F4+F12) and R6 (F15+F16) commits. Do
@@ -390,6 +390,13 @@ R6 (F15+F16) work and ship the lot as `0.5.0`. Status: todo.
 settings fit without a long scroll; every pressable control responds visually;
 history can be navigated by day; JVM + instrumented/golden tests green;
 `v0.5.0` published with the R4/R6/R7 contents.
+
+- Implemented decisions: freestylable TUI date picker (year ±1/±10, month
+  arrows, Monday-first day grid, cancel/select, all-days for history) rather
+  than Material calendar; settings menu index with one compartment per page
+  and a `menu` back chip + system-back to index; press feedback is a shared
+  `collectIsPressedAsState` inversion with semantics `stateDescription`
+  (`idle`/`pressed`).
 
 ### R8 — Ghost calories: energy-balance residual and misreporting correction (release 0.6.0)
 **Goal:** when logged intake and weight trend disagree beyond noise for long

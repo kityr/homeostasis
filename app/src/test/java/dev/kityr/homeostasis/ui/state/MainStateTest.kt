@@ -23,6 +23,7 @@ import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.domain.view.viewCaloriesWithHealth
 import dev.kityr.homeostasis.ui.form.AiEstimateField
+import dev.kityr.homeostasis.ui.form.DatePickerTarget
 import dev.kityr.homeostasis.ui.form.EditMealField
 import dev.kityr.homeostasis.ui.form.MealField
 import dev.kityr.homeostasis.ui.form.OnboardingStep
@@ -432,7 +433,7 @@ class MainStateTest {
         gateway.nextWrite = DataWriteResult.Saved
         state.dataExportBackup()
         assertEquals(DataFileKind.JSON_BACKUP, gateway.writeKind)
-        assertEquals("homeostasis-backup.json", gateway.suggestedName)
+        assertEquals("hs-260202-0240.json", gateway.suggestedName)
         assertNotNull(gateway.written)
         assertEquals("backup saved", state.state.value.settingsForm!!.dataStatus)
 
@@ -1144,4 +1145,139 @@ class MainStateTest {
         val form = sheetFormOpenEditFast(null, 960, now)
         assertEquals(SheetKind.EDIT_FAST, form.kind)
     }
+    @Test
+    fun settingsPagesAndDatePickers() {
+        val store = memoryStore()
+        val state = setup(store)
+        state.openScreen(ScreenKind.SETTINGS)
+        assertEquals(SettingsPage.INDEX, state.state.value.settingsPage)
+        state.settingsOpenPage(SettingsPage.PROFILE)
+        assertEquals(SettingsPage.PROFILE, state.state.value.settingsPage)
+
+        state.openSettingsDatePicker(SettingsField.BIRTH_DATE)
+        val birthPicker = assertNotNull(state.state.value.datePicker)
+        assertEquals(DatePickerTarget.BIRTH_DATE, birthPicker.target)
+        assertEquals(LocalDate.of(1990, 1, 1), birthPicker.selected)
+        state.datePickerShiftYear(2)
+        state.datePickerShiftMonth(4)
+        state.datePickerSelectDay(6)
+        assertEquals(LocalDate.of(1992, 5, 6), state.state.value.datePicker!!.selected)
+        state.datePickerConfirm()
+        assertNull(state.state.value.datePicker)
+        assertEquals("1992-05-06", state.state.value.settingsForm!!.fieldText(SettingsField.BIRTH_DATE))
+
+        state.openSettingsDatePicker(SettingsField.TARGET_DATE)
+        val targetPicker = assertNotNull(state.state.value.datePicker)
+        assertEquals(DatePickerTarget.TARGET_DATE, targetPicker.target)
+        assertEquals(LocalDate.of(2026, 12, 31), targetPicker.selected)
+        state.datePickerShiftYear(1)
+        state.datePickerCancel()
+        assertNull(state.state.value.datePicker)
+        assertEquals("2026-12-31", state.state.value.settingsForm!!.fieldText(SettingsField.TARGET_DATE))
+
+        state.openSettingsDatePicker(SettingsField.TARGET_DATE)
+        state.datePickerShiftYear(1)
+        state.datePickerConfirm()
+        assertEquals("2027-12-31", state.state.value.settingsForm!!.fieldText(SettingsField.TARGET_DATE))
+
+        state.openSettingsDatePicker(SettingsField.HEIGHT)
+        assertNull(state.state.value.datePicker)
+
+        state.settingsBack()
+        assertEquals(SettingsPage.INDEX, state.state.value.settingsPage)
+        state.settingsBack()
+        assertEquals(ScreenKind.DASHBOARD, state.state.value.screen)
+    }
+
+    @Test
+    fun onboardingBirthDatePickerUpdatesDraft() {
+        val store = memoryStore()
+        val state = setup(store, saveDefaultSettings = false)
+        assertNotNull(state.state.value.onboarding)
+        state.onboardingOpenBirthDatePicker()
+        val picker = assertNotNull(state.state.value.datePicker)
+        assertEquals(DatePickerTarget.ONBOARDING_BIRTH_DATE, picker.target)
+        state.datePickerShiftYear(2)
+        state.datePickerShiftMonth(4)
+        state.datePickerSelectDay(6)
+        state.datePickerConfirm()
+        assertNull(state.state.value.datePicker)
+        assertEquals(
+            "1992-05-06",
+            state.state.value.onboarding!!.settingsForm.fieldText(SettingsField.BIRTH_DATE),
+        )
+    }
+
+    @Test
+    fun historyDayNavigationAndFiltering() {
+        val store = memoryStore()
+        val today = now.localDate
+        val yesterday = Timestamp.fromLocalDate(today.addDays(-1), 12, 0, 0)
+        store.insertMeal(Meal.manual(now, 400))
+        store.insertMeal(Meal.manual(yesterday, 500))
+        val state = setup(store)
+        state.openScreen(ScreenKind.HISTORY)
+        assertNull(state.state.value.historyDay)
+        assertEquals(1, historyVisible(state.state.value.history, HistoryTab.MEALS, today).size)
+        assertEquals(
+            1,
+            historyVisible(state.state.value.history, HistoryTab.MEALS, today.addDays(-1)).size,
+        )
+        assertEquals(
+            "all days",
+            state.state.value.historyDay?.format() ?: "all days",
+        )
+
+        state.historyStepDay(-1)
+        assertEquals(today.addDays(-1), state.state.value.historyDay)
+        assertEquals(
+            1,
+            historyVisible(
+                state.state.value.history,
+                HistoryTab.MEALS,
+                state.state.value.historyDay,
+            ).size,
+        )
+        state.historyStepDay(1)
+        assertEquals(today, state.state.value.historyDay)
+
+        state.openHistoryDatePicker()
+        val picker = assertNotNull(state.state.value.datePicker)
+        assertEquals(DatePickerTarget.HISTORY_DAY, picker.target)
+        assertEquals(today, picker.selected)
+        state.datePickerShiftYear(1)
+        state.datePickerConfirm()
+        assertEquals(today.addDays(365), state.state.value.historyDay)
+        assertNull(state.state.value.datePicker)
+
+        state.openHistoryDatePicker()
+        state.datePickerAllDays()
+        assertNull(state.state.value.historyDay)
+        assertNull(state.state.value.datePicker)
+
+        state.setHistoryDay(null)
+        state.historyStepDay(1)
+        assertEquals(today.addDays(1), state.state.value.historyDay)
+    }
+
+    @Test
+    fun historyVisibleDayFilterCapsAfterFiltering() {
+        val today = now.localDate
+        val items = (0 until 105).map { i ->
+            HistoryItem(
+                kind = HistoryItemKind.MEAL,
+                recordId = (i + 1).toLong(),
+                at = Timestamp(
+                    Timestamp.fromLocalDate(today, 12, 0, 0).epochMs - i * 60_000L,
+                    0,
+                ),
+                whenText = "2026-03-02",
+                summary = "100 kcal",
+            )
+        }
+        assertEquals(HISTORY_MAX_VISIBLE, historyVisible(items, HistoryTab.MEALS, today).size)
+        assertTrue(historyHasMore(items, HistoryTab.MEALS, today))
+        assertTrue(historyVisible(items, HistoryTab.MEALS, today.addDays(1)).isEmpty())
+    }
+
 }

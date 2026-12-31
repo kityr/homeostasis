@@ -112,3 +112,17 @@ fun fmtDaysLeft(days: Int): String = when (days) {
 }
 
 fun fmtClockForDate(date: LocalDate): String = "${date.weekday().shortName} ${date.day} ${monthShort(date.month)}"
+
+fun backupExportName(now: Timestamp): String {
+    val date = now.localDate
+    val minutes = now.localMinutes
+    return String.format(
+        Locale.ROOT,
+        "hs-%02d%02d%02d-%02d%02d.json",
+        date.year % 100,
+        date.month,
+        date.day,
+        minutes / 60,
+        minutes % 60,
+    )
+}

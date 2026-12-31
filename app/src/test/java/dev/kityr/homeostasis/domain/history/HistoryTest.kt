@@ -67,6 +67,27 @@ class HistoryTest {
     }
 
     @Test
+    fun dayFilterUsesLocalDateAndAllDaysKeepsEverything() {
+        val settings = Settings.default().let {
+            it.copy(features = it.features.copy(calories = false))
+        }
+        val now = hts(2026, 3, 2, 12, 0)
+        val meals = listOf(
+            Meal.manual(hts(2026, 3, 1, 20, 0), 700),
+            Meal.manual(hts(2026, 3, 2, 8, 0), 900),
+        )
+        val items = historyBuild(settings, meals, emptyList(), emptyList(), now)
+        assertEquals(2, historyDayFilter(items, null).size)
+        val day = items.filter { historyDayFilter(listOf(it), LocalDate.of(2026, 3, 2)).size == 1 }
+        assertEquals(1, day.size)
+        assertEquals("900 kcal", day[0].summary)
+        val filtered = historyDayFilter(items, LocalDate.of(2026, 3, 1))
+        assertEquals(1, filtered.size)
+        assertEquals("700 kcal", filtered[0].summary)
+        assertTrue(historyDayFilter(items, LocalDate.of(2026, 2, 28)).isEmpty())
+    }
+
+    @Test
     fun emptyAndOpenFast() {
         val settings = Settings.default()
         val now = hts(2026, 3, 2, 12, 0)

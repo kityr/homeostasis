@@ -29,6 +29,7 @@ import dev.kityr.homeostasis.ui.components.TuiButton
 import dev.kityr.homeostasis.ui.components.TuiCard
 import dev.kityr.homeostasis.ui.components.TuiChip
 import dev.kityr.homeostasis.ui.components.TuiErrorLine
+import dev.kityr.homeostasis.ui.components.TuiDateField
 import dev.kityr.homeostasis.ui.components.TuiField
 import dev.kityr.homeostasis.ui.form.OnboardingForm
 import dev.kityr.homeostasis.ui.form.OnboardingStep
@@ -238,17 +239,27 @@ private fun OnboardingField(
     mainState: MainState,
 ) {
     val settingsForm = form.settingsForm
-    TuiField(
-        label = settingsForm.fieldLabel(index),
-        value = settingsForm.fieldText(index),
-        onValueChange = { mainState.onboardingUpdateField(index, it) },
-        placeholder = settingsForm.fieldPlaceholder(index),
-        focused = settingsForm.focus == index,
-        numeric = settingsForm.fieldIsNumeric(index),
-        onFocus = { mainState.onboardingSetFocus(index) },
-        modifier = Modifier.fillMaxWidth(),
-        testTag = "onboarding-field-$index",
-    )
+    if (settingsForm.fieldIsDate(index)) {
+        TuiDateField(
+            label = settingsForm.fieldLabel(index),
+            value = settingsForm.fieldText(index),
+            onClick = mainState::onboardingOpenBirthDatePicker,
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "onboarding-field-$index",
+        )
+    } else {
+        TuiField(
+            label = settingsForm.fieldLabel(index),
+            value = settingsForm.fieldText(index),
+            onValueChange = { mainState.onboardingUpdateField(index, it) },
+            placeholder = settingsForm.fieldPlaceholder(index),
+            focused = settingsForm.focus == index,
+            numeric = settingsForm.fieldIsNumeric(index),
+            onFocus = { mainState.onboardingSetFocus(index) },
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "onboarding-field-$index",
+        )
+    }
 }
 
 @Composable

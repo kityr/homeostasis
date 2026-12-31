@@ -35,6 +35,9 @@ object SettingsField {
     const val ZERO_PASSWORD = 10
     const val RESET_CONFIRM = 11
     const val COUNT = 12
+
+    fun isDateField(index: Int): Boolean =
+        index == BIRTH_DATE || index == TARGET_DATE
 }
 
 data class SettingsSubmission(
@@ -56,9 +59,10 @@ data class SettingsForm(
     fun fieldText(index: Int): String = fields.getOrElse(index) { "" }
 
     fun fieldIsNumeric(index: Int): Boolean =
-        index != SettingsField.BIRTH_DATE &&
-            index != SettingsField.TARGET_DATE &&
+        !SettingsField.isDateField(index) &&
             index <= SettingsField.FAST_THRESHOLD
+
+    fun fieldIsDate(index: Int): Boolean = SettingsField.isDateField(index)
 
     fun fieldLabel(index: Int): String {
         val imperial = draft.units == Units.IMPERIAL
@@ -287,10 +291,7 @@ data class SettingsForm(
         if (index !in 0 until SettingsField.COUNT) return null
         val current = fieldText(index)
         if (current.isEmpty()) return null
-        val body = if (fieldIsNumeric(index) ||
-            index == SettingsField.BIRTH_DATE ||
-            index == SettingsField.TARGET_DATE
-        ) {
+        val body = if (fieldIsNumeric(index)) {
             current.dropLast(1)
         } else {
             val end = current.offsetByCodePoints(0, current.codePointCount(0, current.length) - 1)
@@ -391,17 +392,11 @@ data class SettingsForm(
 
     private fun filterAppend(index: Int, current: String, text: String): String {
         val builder = StringBuilder(current)
-        val dateField = index == SettingsField.BIRTH_DATE || index == SettingsField.TARGET_DATE
         val numeric = fieldIsNumeric(index)
         val allowMinus = index == SettingsField.RATE
         var hasDot = current.contains('.')
         for (c in text) {
             when {
-                dateField -> {
-                    if ((c in '0'..'9' || c == '-') && builder.length + 1 < SETTINGS_FIELD_TEXT_MAX) {
-                        builder.append(c)
-                    }
-                }
                 numeric -> {
                     if (builder.length + 1 >= SETTINGS_FIELD_TEXT_MAX) continue
                     when {
@@ -425,18 +420,12 @@ data class SettingsForm(
     }
 
     private fun filterWhole(index: Int, raw: String): String {
-        val dateField = index == SettingsField.BIRTH_DATE || index == SettingsField.TARGET_DATE
         val numeric = fieldIsNumeric(index)
         val allowMinus = index == SettingsField.RATE
         val builder = StringBuilder()
         var hasDot = false
         for (c in raw) {
             when {
-                dateField -> {
-                    if ((c in '0'..'9' || c == '-') && builder.length + 1 < SETTINGS_FIELD_TEXT_MAX) {
-                        builder.append(c)
-                    }
-                }
                 numeric -> {
                     if (builder.length + 1 >= SETTINGS_FIELD_TEXT_MAX) continue
                     when {

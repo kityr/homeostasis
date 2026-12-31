@@ -11,6 +11,7 @@ import dev.kityr.homeostasis.domain.model.FastOrigin
 import dev.kityr.homeostasis.domain.model.Meal
 import dev.kityr.homeostasis.domain.model.Settings
 import dev.kityr.homeostasis.domain.model.WeightEntry
+import dev.kityr.homeostasis.domain.time.LocalDate
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.domain.units.Units
 
@@ -121,3 +122,6 @@ fun historyBuild(
 
 @Suppress("unused")
 private val suppressUnusedUnits: Units = Units.METRIC
+
+fun historyDayFilter(items: List<HistoryItem>, day: LocalDate?): List<HistoryItem> =
+    if (day == null) items else items.filter { it.at.localDate == day }

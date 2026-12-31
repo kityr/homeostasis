@@ -65,4 +65,12 @@ class FormatTest {
         assertEquals("1 day left", fmtDaysLeft(1))
         assertEquals("3 days left", fmtDaysLeft(3))
     }
+
+    @Test
+    fun backupExportNameUsesCapturedOffset() {
+        val now = Timestamp.fromLocalDate(LocalDate.of(2030, 12, 26), 10, 0, 0)
+        assertEquals("hs-301226-1000.json", backupExportName(now))
+        val shifted = Timestamp.fromLocalDate(LocalDate.of(2026, 1, 2), 3, 4, -120)
+        assertEquals("hs-260102-0304.json", backupExportName(shifted))
+    }
 }

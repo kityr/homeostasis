@@ -125,7 +125,11 @@ Two modes, chosen in settings:
 - **Zero export adapter**: import from / export to the Zero fasting app's zip
   format. Details in §6.2.
 - **JSON backup**: full backup with `format: homeostasis-backup`, version 1;
-  merge-import (dedupe) and restore/replace (preserves IDs).
+  merge-import (dedupe) and restore/replace (preserves IDs). Export suggests a
+  short timestamped filename `hs-<YYMMDD>-<HHMM>.json` (e.g.
+  `hs-301226-1000.json`) derived from the captured local time at export;
+  `homeostasis-backup.json` stays the read/picker fallback name. The backup
+  JSON body and version are unchanged.
 - Dedupe rules for import merges in §6.3.
 
 ### 3.6 VLM analysis for meals (planned)
@@ -149,6 +153,15 @@ Two modes, chosen in settings:
   classic mode and meal-derived fasts are hidden; with weighing disabled,
   weight trend/goal/health weight sync are hidden and missing budget copy asks
   to enable weighing.
+- Settings use a menu index of compartments (profile, features, health, goal,
+  units, calories, fasting, VLM Analysis, data) with one compartment per page
+  and back/menu navigation; the explicit-save draft semantics and pinned
+  cancel/save bar stay available on every page. Disabled features hide their
+  compartments from the index.
+- Date fields (birth date and target date) use a TUI-styled date picker sheet
+  (year ±1 / ±10, month prev/next, Monday-first day grid, cancel/select)
+  writing the same ISO `YYYY-MM-DD` value into the draft; they are not
+  free-typed. Birth-date bounds (no future date, age ≤ 150) are unchanged.
 - Profile: birth date, sex, height, activity level, health-platform toggle.
 - Goal: target weight, rate or date (basis selectable), BMI-based weight
   presets (18.5 / 22 / 24.9), healthy weight range display.
@@ -162,8 +175,9 @@ Two modes, chosen in settings:
   Data compartment with scope choice (`records only` or `everything`) and typed
   `RESET` confirmation. Records-only clears meals/weights/fasts/moods and keeps
   settings; everything also clears settings and restarts onboarding.
-- Profile sits at the top; Data sits at the very bottom. Settings use a pinned
-  bottom cancel/save bar.
+- Profile sits at the top of the index; Data sits at the very bottom. Settings
+  use a pinned bottom cancel/save bar, and the app version footer stays at the
+  bottom of each settings page.
 
 ### 3.8 Statistics screen
 
@@ -200,9 +214,10 @@ Two modes, chosen in settings:
 ### 3.10 Onboarding (first run)
 
 - Fresh installs (no stored settings, or `onboarding_complete: false`) launch
-  a four-step onboarding flow: profile (birth date, height, sex, activity,
-  units) → active features → fasting mode (meal-log/classic, with classic
-  fallback when calories are off) → optional restore backup (JSON/Zero).
+  a four-step onboarding flow: profile (birth date via the date picker, height,
+  sex, activity, units) → active features → fasting mode (meal-log/classic,
+  with classic fallback when calories are off) → optional restore backup
+  (JSON/Zero).
 - Profile fields validate before advancing; final finish validates the full
   settings document and persists `onboarding_complete: true`.
 - Backup restore in onboarding is two-tap confirmed because it replaces
@@ -582,13 +597,24 @@ nutrient fields optional). Prefill meal form; user edits/confirms before save.
   0..1) of track.
 - **Chip**: 30 px height, radius 6 px; unselected = transparent bg, `border`
   outline, `text` color; selected = `bright` bg, `bg` text, `border` outline.
+- **Press feedback**: every pressable control (action buttons, chips, bottom-nav
+  entries, settings menu rows, date fields, picker day cells) inverts its
+  foreground/background while pressed, with no ripple; idle/pressed state is
+  exposed through semantics state description for UI tests.
+- **Date field & picker sheet**: date fields render as a bordered pressable
+  field (label, ISO value, `pick` hint) opening a sheet-style overlay with
+  title, selected-date readout (`YYYY-MM-DD · ddd d mmm`), year controls
+  (`-10y`, `-1y`, `+1y`, `+10y`), month `<`/`>` controls, a Monday-first
+  weekday grid of bordered day cells (selected day bright), `cancel`/`select`
+  buttons, and an `all days` action when picking a history day.
 - **Field**: uppercase 10 px muted label above 36 px input box (bg `bg`,
   border, radius 6 px) with 13 px text; placeholder in muted when empty;
   numeric fields request numeric keyboard/input type. The multi-line variant
   (used by the VLM description field) keeps the same style but grows to at
   least 3 text lines with top-aligned text; other fields stay single-line.
 - **Action button**: 36 px height, radius 6 px; primary = `bright` bg / `bg`
-  text; secondary = `surface-raised` bg / `text`; both 1 px border.
+  text; secondary = `surface-raised` bg / `text`; both 1 px border. Pressing
+  inverts background and foreground.
 - **Sheet**: centered overlay panel (width = min(screen−32 px, 380 px)),
   surface bg, border, radius 10 px, padding 16 px, gap 12 px; backdrop
   `rgba(0,0,0,0.6)` tapping backdrop cancels; tap inside does not close;
@@ -695,6 +721,7 @@ three are disabled show a `no features enabled` placeholder.
 - Weight: 1 decimal in display unit; rate: 2 decimals with explicit `+` for
   positive, `−` for negative; ETA date ISO `YYYY-MM-DD`.
 - Goal text: `→ <weight> <unit>`.
+- Backup export filename: `hs-YYMMDD-HHMM.json` (captured local date and time).
 
 ### 7.7 Content gaps / placeholder behavior
 
@@ -715,6 +742,13 @@ The dashboard must render meaningfully with zero data:
 - Lists for meals, weights, fasts (classic + derived), with edit/delete.
 - Add/edit entry with custom past date+time; future rejected; validation
   errors surfaced inline.
+- Bottom day bar: `<`/`>` buttons step the selected local day by one day
+  back/forward; the centre button reads the selected date (`YYYY-MM-DD`) or
+  `all days` and opens the date picker to teleport anywhere (with `all days`
+  to clear). Selecting a day filters the visible list to that local day
+  across the enabled tabs using the item's captured offset; add buttons and
+  tab chips stay above the list. Empty filtered day shows `no entries on this
+  day`.
 - Fast preset picker + custom duration lives in Settings.
 
 ### 8.2 Statistics

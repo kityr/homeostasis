@@ -1,7 +1,6 @@
 package dev.kityr.homeostasis.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +41,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -167,6 +168,31 @@ fun FastMeter(
     )
 }
 
+class TuiPress(
+    val interaction: MutableInteractionSource,
+    val pressed: Boolean,
+)
+
+@Composable
+fun rememberTuiPress(): TuiPress {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    return TuiPress(interaction, pressed)
+}
+
+fun Modifier.tuiPressable(
+    press: TuiPress,
+    role: Role? = Role.Button,
+    onClick: () -> Unit,
+): Modifier = this
+    .semantics { stateDescription = if (press.pressed) "pressed" else "idle" }
+    .clickable(
+        interactionSource = press.interaction,
+        indication = null,
+        role = role,
+        onClick = onClick,
+    )
+
 @Composable
 fun TuiButton(
     label: String,
@@ -175,15 +201,11 @@ fun TuiButton(
     modifier: Modifier = Modifier,
     testTag: String? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
-        label = "buttonPress",
-    )
-    val background = if (primary) HomeostasisColors.bright else HomeostasisColors.raised
-    val foreground = if (primary) HomeostasisColors.background else HomeostasisColors.text
+    val press = rememberTuiPress()
+    val normalBackground = if (primary) HomeostasisColors.bright else HomeostasisColors.raised
+    val normalForeground = if (primary) HomeostasisColors.background else HomeostasisColors.text
+    val background = if (press.pressed) normalForeground else normalBackground
+    val foreground = if (press.pressed) normalBackground else normalForeground
     Box(
         modifier = modifier
             .let { if (testTag != null) it.testTag(testTag) else it }
@@ -191,16 +213,7 @@ fun TuiButton(
             .height(HomeostasisDimens.controlHeight)
             .background(background)
             .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
-            .drawBehind {
-                val alpha = (0x14 * press) / 255f
-                if (alpha > 0.001f) drawRect(Color.White.copy(alpha = alpha))
-            }
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+            .tuiPressable(press, Role.Button, onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = ButtonStyle, color = foreground)
@@ -215,21 +228,18 @@ fun TuiChip(
     modifier: Modifier = Modifier,
     testTag: String? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val background = if (selected) HomeostasisColors.bright else Color.Transparent
-    val foreground = if (selected) HomeostasisColors.background else HomeostasisColors.text
+    val press = rememberTuiPress()
+    val normalBackground = if (selected) HomeostasisColors.bright else Color.Transparent
+    val normalForeground = if (selected) HomeostasisColors.background else HomeostasisColors.text
+    val background = if (press.pressed) normalForeground else normalBackground
+    val foreground = if (press.pressed) normalBackground else normalForeground
     Box(
         modifier = modifier
             .let { if (testTag != null) it.testTag(testTag) else it }
             .height(HomeostasisDimens.chipHeight)
             .background(background)
             .border(HomeostasisDimens.borderWidth, HomeostasisColors.border)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
+            .tuiPressable(press, Role.Button, onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -239,6 +249,46 @@ fun TuiChip(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 10.dp),
         )
+    }
+}
+
+@Composable
+fun TuiDateField(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    val press = rememberTuiPress()
+    val background = if (press.pressed) HomeostasisColors.text else HomeostasisColors.background
+    val foreground = if (press.pressed) HomeostasisColors.background else HomeostasisColors.text
+    Column(modifier = modifier) {
+        Text(label, style = FieldLabelStyle, color = HomeostasisColors.muted)
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .let { if (testTag != null) it.testTag(testTag) else it }
+                .fillMaxWidth()
+                .height(HomeostasisDimens.controlHeight)
+                .background(background)
+                .border(
+                    HomeostasisDimens.borderWidth,
+                    if (press.pressed) HomeostasisColors.bright else HomeostasisColors.border,
+                )
+                .tuiPressable(press, Role.Button, onClick)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(value, style = InputStyle, color = foreground)
+                Text("pick", style = DetailStyle, color = HomeostasisColors.muted)
+            }
+        }
     }
 }
 

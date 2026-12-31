@@ -49,12 +49,15 @@ import dev.kityr.homeostasis.ui.components.PathChart
 import dev.kityr.homeostasis.ui.components.SegmentedMeter
 import dev.kityr.homeostasis.ui.components.TuiButton
 import dev.kityr.homeostasis.ui.components.TuiCard
+import dev.kityr.homeostasis.ui.components.rememberTuiPress
+import dev.kityr.homeostasis.ui.components.tuiPressable
 import dev.kityr.homeostasis.ui.screens.HistoryScreen
 import dev.kityr.homeostasis.ui.screens.OnboardingScreen
 import dev.kityr.homeostasis.ui.screens.SettingsScreen
 import dev.kityr.homeostasis.ui.screens.StatsScreen
 import dev.kityr.homeostasis.ui.state.MainState
 import dev.kityr.homeostasis.ui.state.ScreenKind
+import dev.kityr.homeostasis.ui.state.SettingsPage
 import dev.kityr.homeostasis.ui.state.UiState
 import dev.kityr.homeostasis.ui.theme.BodyStyle
 import dev.kityr.homeostasis.ui.theme.ButtonStyle
@@ -83,14 +86,16 @@ fun HomeostasisApp(mainState: MainState) {
     }
 
     BackHandler(
-        enabled = state.sheet != null || state.screen != ScreenKind.DASHBOARD,
+        enabled = state.datePicker != null || state.sheet != null ||
+            state.screen != ScreenKind.DASHBOARD,
     ) {
-        if (state.sheet != null) {
-            mainState.closeSheet()
-        } else if (state.screen == ScreenKind.ONBOARDING) {
-            mainState.onboardingSecondary()
-        } else {
-            mainState.openScreen(ScreenKind.DASHBOARD)
+        when {
+            state.datePicker != null -> mainState.datePickerCancel()
+            state.sheet != null -> mainState.closeSheet()
+            state.screen == ScreenKind.ONBOARDING -> mainState.onboardingSecondary()
+            state.screen == ScreenKind.SETTINGS &&
+                state.settingsPage != SettingsPage.INDEX -> mainState.settingsBack()
+            else -> mainState.openScreen(ScreenKind.DASHBOARD)
         }
     }
 
@@ -111,7 +116,9 @@ fun HomeostasisApp(mainState: MainState) {
                     ScreenKind.ONBOARDING -> OnboardingScreen(state, mainState)
                 }
             }
-            if (state.sheet == null && !imeVisible && state.screen != ScreenKind.ONBOARDING) {
+            if (state.sheet == null && state.datePicker == null && !imeVisible &&
+                state.screen != ScreenKind.ONBOARDING
+            ) {
                 BottomNav(state.screen, onSelect = mainState::openScreen)
             }
         }
@@ -122,6 +129,7 @@ fun HomeostasisApp(mainState: MainState) {
             state.aiBusy,
             state.settings.features.calories,
         )
+        DatePickerOverlay(state.datePicker, mainState)
     }
 }
 
@@ -304,47 +312,64 @@ private fun BottomNav(selected: ScreenKind, onSelect: (ScreenKind) -> Unit) {
             .height(HomeostasisDimens.navHeight),
     ) {
         tabs.forEachIndexed { index, (screen, label) ->
-            val active = screen == selected
-            val interaction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-                    .background(if (active) HomeostasisColors.bright else Color.Transparent)
-                    .drawBehind {
-                        if (index > 0) {
-                            drawLine(
-                                color = if (active) HomeostasisColors.bright
-                                else HomeostasisColors.border,
-                                start = Offset(0f, 0f),
-                                end = Offset(0f, size.height),
-                                strokeWidth = HomeostasisDimens.borderWidth.toPx(),
-                            )
-                        }
-                        if (active) {
-                            drawLine(
-                                color = HomeostasisColors.background,
-                                start = Offset(8.dp.toPx(), 4.dp.toPx()),
-                                end = Offset(size.width - 8.dp.toPx(), 4.dp.toPx()),
-                                strokeWidth = 2.dp.toPx(),
-                            )
-                        }
-                    }
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                    ) { onSelect(screen) }
-                    .testTag("nav-$label"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = if (active) ButtonStyle else DetailStyle,
-                    color = if (active) HomeostasisColors.background else HomeostasisColors.text,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            BottomNavItem(
+                active = screen == selected,
+                label = label,
+                index = index,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(screen) },
+            )
         }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    active: Boolean,
+    label: String,
+    index: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val press = rememberTuiPress()
+    val normalBackground = if (active) HomeostasisColors.bright else Color.Transparent
+    val normalForeground = if (active) HomeostasisColors.background else HomeostasisColors.text
+    val background = if (press.pressed) normalForeground else normalBackground
+    val foreground = if (press.pressed) normalBackground else normalForeground
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(background)
+            .drawBehind {
+                if (index > 0) {
+                    drawLine(
+                        color = if (active) HomeostasisColors.bright
+                        else HomeostasisColors.border,
+                        start = Offset(0f, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = HomeostasisDimens.borderWidth.toPx(),
+                    )
+                }
+                if (active) {
+                    drawLine(
+                        color = if (press.pressed) HomeostasisColors.bright
+                        else HomeostasisColors.background,
+                        start = Offset(8.dp.toPx(), 4.dp.toPx()),
+                        end = Offset(size.width - 8.dp.toPx(), 4.dp.toPx()),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
+            }
+            .tuiPressable(press, role = null, onClick = onClick)
+            .testTag("nav-$label"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = if (active) ButtonStyle else DetailStyle,
+            color = foreground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

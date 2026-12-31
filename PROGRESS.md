@@ -7,13 +7,13 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R6 complete; R7 (0.5.0) planned; R8–R13 (F23–F34) roadmapped; F13+F17 deferred** |
+| Milestone | **M0–M8 complete; R1–R7 complete (0.5.0); R8–R13 (F23–F34) roadmapped; F13+F17 deferred** |
 | Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |
-| UI tests | **44 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
+| UI tests | **47 green on Pixel 7** (`connectedDebugAndroidTest`), incl. 9 golden screenshots |
 | Toolchain | `homeostasis-box` distrobox — JDK 17, Android SDK 36, build-tools 37 |
-| Last verified | 2026-12-29 (R6 F15+F16: 204 JVM, 44 instrumented/goldens, lint green) |
+| Last verified | 2026-12-31 (R7 F18–F22: 213 JVM, 47 instrumented/goldens, lint green) |
 
 ## Milestones
 
@@ -370,6 +370,43 @@ specified in `SPEC.md`.
 - Verification: 204 JVM unit tests, 44 instrumented tests on Pixel 7 (incl. 9
   goldens), `:app:lintDebug` green.
 
+### R7 — Ergonomics and navigation polish (release 0.5.0)
+- **F18** Added pure `backupExportName(now)` in `domain/format` formatting
+  captured local date/time as `hs-YYMMDD-HHMM.json` (never a clock/device-TZ
+  read); `MainState.dataExportBackup` uses it via `nowProvider`, keeping
+  `homeostasis-backup.json` as the picker/read fallback and leaving backup JSON
+  body/version untouched. Tests in `FormatTest` and `MainStateTest`.
+- **F19** Added pure `DatePickerForm` (year/month/day navigation, Monday-first
+  cells, day clamping on month/year shifts, leap years) and a TUI-styled
+  `DatePickerOverlay` sheet (year ±1/±10, month arrows, weekday/day grid,
+  cancel/select, `all days` for history). Birth date, target date, onboarding
+  birth date, and history day selection use the picker; `SettingsForm` keeps
+  ISO values in flat fields, date typing filters were removed, and existing
+  birth-date validation bounds stay in the form layer. Tests:
+  `DatePickerFormTest`, `SettingsFormTest`, `MainStateTest`, UI picker tests.
+- **F20** Restructured `SettingsScreen` into a menu index (compact 42 px rows
+  with summaries) opening one compartment per page with a `menu` back chip and
+  system-back-to-index; disabled features hide their index rows; pinned
+  cancel/save bar and draft semantics preserved; version footer on each page.
+  Tests: UI settings navigation/back, feature hiding; refreshed
+  `settings-390x844.png` golden.
+- **F21** Added shared `rememberTuiPress`/`tuiPressable` driven by
+  `collectIsPressedAsState` with no ripple and foreground/background inversion
+  for `TuiButton`, `TuiChip`, bottom-nav entries, settings menu rows,
+  `TuiDateField`, and picker day cells; semantics `stateDescription` exposes
+  `idle`/`pressed`. Added UI pressed-state assertions via touch injection.
+- **F22** Added pure `historyDayFilter` in `domain/history`, `historyDay` state
+  and stepping/picker actions, and a pinned history bottom day bar (`<`/`>`/day
+  centre, `all days` action in picker). Filter narrows visible rows across
+  enabled tabs using captured local dates; add buttons/tab chips stay above the
+  list. Tests: `HistoryTest`, `MainStateTest`, UI day navigator; refreshed
+  `history-meals-390x844.png` and `history-fasts-420x900.png` goldens.
+- Docs updated (`SPEC.md` §3.5/§3.7/§7.2/§8.1, `README.md`, `AGENTS.md`,
+  `ROADMAP.md`). R4/R6/R7 folded into **0.5.0**; release workflow publishes
+  `v0.5.0` from the version bump.
+- Verification: 213 JVM unit tests, 47 instrumented tests on Pixel 7 (incl. 9
+  goldens), `:app:lintDebug`, `:app:assembleDebug`.
+
 ### R5 retired (release hardening)
 - Treated as done and folded into routine release hygiene instead of a
   milestone: `release.yml` validates `v<versionName>`, runs unit tests + lint +
@@ -388,36 +425,24 @@ specified in `SPEC.md`.
 
 ## Next up
 
-R4 F4/F12 landed (insights + stats-only streak); F13 dashboard height pass is
-deferred indefinitely pending the user's own dashboard arrangement redesign.
+R7 landed (F18–F22: timestamped backup names, TUI date picker, settings menu
+index, uniform press inversion, history day navigator) and is released with
+the previously-unreleased R4 (F4+F12) and R6 (F15+F16) work as `v0.5.0`
+(`versionCode 20000500`).
 
-R5 — release hardening was retired: versioned tags, the signed auto-release
-workflow, CI gates, and the release/versioning docs all shipped during R1–R4
-(`v0.3.0`, `v0.4.0` released), so it is routine hygiene tracked in
-`RELEASING.md` rather than roadmap work. Only leftover is a one-off manual
-on-device upgrade check between signed releases.
-
-R6 landed: **F15** multi-line VLM description field and **F16** spring rewind
-on fasting timer reset. Current tag/release is `v0.4.0`, so R4 (F4+F12) and R6
-are landed on `master` but **unreleased**.
-
-R7 is planned in `ROADMAP.md` as the **0.5.0** release, folding in those
-unreleased R4/R6 commits plus the third feedback round: F18 timestamped backup
-export names (`hs-YYMMDD-HHMM.json`), F19 date picker for date fields, F20
-settings menu restructure, F21 press feedback for all buttons/chips/nav
-entries, F22 history day navigator. Bump `appVersionName` to `0.5.0` only
-after R7 lands — pushing a version bump to `master` auto-tags and publishes.
-Open decisions for F18–F22 are listed in `ROADMAP.md`. Remaining deferred
-items are F13 (dashboard height) and F17 (spinning-wheel homage line). See
-`RELEASING.md` for the release flow and `MIGRATION.md` for the historical
-cutover notes.
+Next up is **R8 (F23–F26, 0.6.0)** in `ROADMAP.md`: energy-balance residual
+misreporting detection with confounder guardrails and an optional, visible
+"ghost calories" tracking-correction offset. New settings block should follow
+the R7 compartment structure. Remaining deferred items are F13 (dashboard
+height) and F17 (spinning-wheel homage line). See `RELEASING.md` for the
+release flow and `MIGRATION.md` for the historical cutover notes.
 
 ## Known caveats / deferred
 
 - Debug builds use `applicationIdSuffix = ".debug"` to coexist with the C app
   on the Pixel 7; release keeps `dev.kityr.homeostasis`, with versionCode
   derived from series `20000000 + major*10000 + minor*100 + patch` (current
-  `20000400`) to stay above the C app's `20000000`.
+  `20000500`) to stay above the C app's `20000000`.
 - Golden screenshots are bound to the Android font rasterizer/device class
   (generated on Pixel 7 API 37); use the 0.5% tolerance or regenerate via
   `ScreenshotCaptureTest` when the design changes.

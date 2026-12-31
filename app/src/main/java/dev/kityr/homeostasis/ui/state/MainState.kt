@@ -10,10 +10,12 @@ import dev.kityr.homeostasis.domain.ai.aiEstimateDescription
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotalKcal
 import dev.kityr.homeostasis.domain.ai.aiEstimateTotals
 import dev.kityr.homeostasis.domain.fasting.startFast
+import dev.kityr.homeostasis.domain.format.backupExportName
 import dev.kityr.homeostasis.domain.energy.ActiveCalorieDay
 import dev.kityr.homeostasis.domain.history.HistoryItem
 import dev.kityr.homeostasis.domain.history.HistoryItemKind
 import dev.kityr.homeostasis.domain.history.historyBuild
+import dev.kityr.homeostasis.domain.history.historyDayFilter
 import dev.kityr.homeostasis.domain.model.ActivityLevel
 import dev.kityr.homeostasis.domain.model.AiSettings
 import dev.kityr.homeostasis.domain.model.Fast
@@ -27,6 +29,7 @@ import dev.kityr.homeostasis.domain.model.Sex
 import dev.kityr.homeostasis.domain.model.WeightEntry
 import dev.kityr.homeostasis.domain.stats.StatsView
 import dev.kityr.homeostasis.domain.stats.statsComputeWithHealth
+import dev.kityr.homeostasis.domain.time.LocalDate
 import dev.kityr.homeostasis.domain.time.Timestamp
 import dev.kityr.homeostasis.domain.units.Units
 import dev.kityr.homeostasis.domain.view.CaloriesView
@@ -37,6 +40,8 @@ import dev.kityr.homeostasis.domain.view.viewClock
 import dev.kityr.homeostasis.domain.view.viewFast
 import dev.kityr.homeostasis.domain.view.viewWeight
 import dev.kityr.homeostasis.ui.form.AiEstimateField
+import dev.kityr.homeostasis.ui.form.DatePickerForm
+import dev.kityr.homeostasis.ui.form.DatePickerTarget
 import dev.kityr.homeostasis.ui.form.MealField
 import dev.kityr.homeostasis.ui.form.OnboardingForm
 import dev.kityr.homeostasis.ui.form.OnboardingStep
@@ -59,6 +64,8 @@ enum class ScreenKind { DASHBOARD, HISTORY, STATS, SETTINGS, ONBOARDING }
 
 enum class HistoryTab { MEALS, WEIGHTS, FASTS }
 
+enum class SettingsPage { INDEX, PROFILE, FEATURES, HEALTH, GOAL, UNITS, CALORIES, FASTING, VLM, DATA }
+
 const val HISTORY_MAX_VISIBLE = 100
 
 fun historyMatchesTab(item: HistoryItem, tab: HistoryTab): Boolean = when (tab) {
@@ -68,11 +75,22 @@ fun historyMatchesTab(item: HistoryItem, tab: HistoryTab): Boolean = when (tab) 
         item.kind == HistoryItemKind.FAST_DERIVED
 }
 
-fun historyVisible(items: List<HistoryItem>, tab: HistoryTab): List<HistoryItem> =
-    items.asSequence().filter { historyMatchesTab(it, tab) }.take(HISTORY_MAX_VISIBLE).toList()
+fun historyVisible(
+    items: List<HistoryItem>,
+    tab: HistoryTab,
+    day: LocalDate? = null,
+): List<HistoryItem> =
+    historyDayFilter(items, day)
+        .asSequence()
+        .filter { historyMatchesTab(it, tab) }
+        .take(HISTORY_MAX_VISIBLE)
+        .toList()
 
-fun historyHasMore(items: List<HistoryItem>, tab: HistoryTab): Boolean =
-    items.count { historyMatchesTab(it, tab) } > HISTORY_MAX_VISIBLE
+fun historyHasMore(
+    items: List<HistoryItem>,
+    tab: HistoryTab,
+    day: LocalDate? = null,
+): Boolean = historyDayFilter(items, day).count { historyMatchesTab(it, tab) } > HISTORY_MAX_VISIBLE
 
 fun enabledHistoryTabs(features: FeatureToggles): List<HistoryTab> = buildList {
     if (features.calories) add(HistoryTab.MEALS)
@@ -138,7 +156,10 @@ data class UiState(
     val stats: StatsView? = null,
     val history: List<HistoryItem> = emptyList(),
     val historyTab: HistoryTab = HistoryTab.MEALS,
+    val historyDay: LocalDate? = null,
+    val settingsPage: SettingsPage = SettingsPage.INDEX,
     val settingsForm: SettingsForm? = null,
+    val datePicker: DatePickerForm? = null,
     val onboarding: OnboardingForm? = null,
     val sheet: SheetForm? = null,
     val storeVolatile: Boolean = false,
@@ -325,11 +346,12 @@ class MainState(
         if (leavingSettings) {
             updateSettings { it.setError("") }
         }
-        var next = _state.value.copy(screen = screen)
+        var next = _state.value.copy(screen = screen, datePicker = null)
         if (screen == ScreenKind.SETTINGS) {
             next = next.copy(
                 settingsForm = SettingsForm.open(next.settings)
                     .setHealthStatus(initialHealthStatus()),
+                settingsPage = SettingsPage.INDEX,
             )
         }
         if (screen == ScreenKind.HISTORY) {
@@ -356,6 +378,128 @@ class MainState(
 
     fun settingsUpdateField(index: Int, text: String) =
         updateSettings { it.replaceFieldText(index, text) }
+
+    fun settingsOpenPage(page: SettingsPage) {
+        val current = _state.value
+        if (current.screen != ScreenKind.SETTINGS) return
+        _state.value = current.copy(settingsPage = page)
+    }
+
+    fun settingsBack() {
+        val current = _state.value
+        if (current.screen != ScreenKind.SETTINGS) return
+        if (current.settingsPage != SettingsPage.INDEX) {
+            _state.value = current.copy(settingsPage = SettingsPage.INDEX)
+        } else {
+            openScreen(ScreenKind.DASHBOARD)
+        }
+    }
+
+    fun openSettingsDatePicker(index: Int) {
+        val form = _state.value.settingsForm ?: return
+        if (!form.fieldIsDate(index)) return
+        val target = when (index) {
+            SettingsField.BIRTH_DATE -> DatePickerTarget.BIRTH_DATE
+            SettingsField.TARGET_DATE -> DatePickerTarget.TARGET_DATE
+            else -> return
+        }
+        val fallback = if (target == DatePickerTarget.BIRTH_DATE) {
+            form.draft.profile.birthDate
+        } else {
+            form.draft.goal.targetDate
+        }
+        val initial = LocalDate.parse(form.fieldText(index)) ?: fallback
+        _state.value = _state.value.copy(
+            datePicker = DatePickerForm(target = target, selected = initial),
+        )
+    }
+
+    fun onboardingOpenBirthDatePicker() {
+        val onboarding = _state.value.onboarding ?: return
+        val form = onboarding.settingsForm
+        val initial = LocalDate.parse(form.fieldText(SettingsField.BIRTH_DATE))
+            ?: form.draft.profile.birthDate
+        _state.value = _state.value.copy(
+            datePicker = DatePickerForm(
+                target = DatePickerTarget.ONBOARDING_BIRTH_DATE,
+                selected = initial,
+            ),
+        )
+    }
+
+    fun openHistoryDatePicker() {
+        val current = _state.value
+        val initial = current.historyDay ?: (current.now?.localDate ?: nowProvider().localDate)
+        _state.value = current.copy(
+            datePicker = DatePickerForm(
+                target = DatePickerTarget.HISTORY_DAY,
+                selected = initial,
+            ),
+        )
+    }
+
+    fun datePickerSelectDay(day: Int) {
+        val picker = _state.value.datePicker ?: return
+        _state.value = _state.value.copy(datePicker = picker.selectDay(day))
+    }
+
+    fun datePickerShiftMonth(delta: Int) {
+        val picker = _state.value.datePicker ?: return
+        _state.value = _state.value.copy(datePicker = picker.shiftMonth(delta))
+    }
+
+    fun datePickerShiftYear(delta: Int) {
+        val picker = _state.value.datePicker ?: return
+        _state.value = _state.value.copy(datePicker = picker.shiftYear(delta))
+    }
+
+    fun datePickerCancel() {
+        _state.value = _state.value.copy(datePicker = null)
+    }
+
+    fun datePickerConfirm() {
+        val picker = _state.value.datePicker ?: return
+        val selected = picker.selected
+        when (picker.target) {
+            DatePickerTarget.BIRTH_DATE, DatePickerTarget.TARGET_DATE -> {
+                val form = _state.value.settingsForm ?: return
+                val index = if (picker.target == DatePickerTarget.BIRTH_DATE) {
+                    SettingsField.BIRTH_DATE
+                } else {
+                    SettingsField.TARGET_DATE
+                }
+                _state.value = _state.value.copy(
+                    settingsForm = form.replaceFieldText(index, selected.format()),
+                    datePicker = null,
+                )
+            }
+            DatePickerTarget.ONBOARDING_BIRTH_DATE -> {
+                val onboarding = _state.value.onboarding ?: return
+                _state.value = _state.value.copy(
+                    onboarding = onboarding.copy(
+                        settingsForm = onboarding.settingsForm.replaceFieldText(
+                            SettingsField.BIRTH_DATE,
+                            selected.format(),
+                        ),
+                        error = "",
+                    ),
+                    datePicker = null,
+                )
+            }
+            DatePickerTarget.HISTORY_DAY -> {
+                _state.value = _state.value.copy(
+                    historyDay = selected,
+                    datePicker = null,
+                )
+            }
+        }
+    }
+
+    fun datePickerAllDays() {
+        val picker = _state.value.datePicker ?: return
+        if (picker.target != DatePickerTarget.HISTORY_DAY) return
+        _state.value = _state.value.copy(historyDay = null, datePicker = null)
+    }
 
     fun settingsInsertText(text: String) = updateSettings { form ->
         form.insertText(text) ?: form
@@ -472,6 +616,7 @@ class MainState(
             screen = ScreenKind.ONBOARDING,
             onboarding = OnboardingForm.open(settings, fromSettings = true),
             settingsForm = null,
+            datePicker = null,
         )
     }
 
@@ -767,6 +912,16 @@ class MainState(
         _state.value = _state.value.copy(historyTab = tab)
     }
 
+    fun setHistoryDay(day: LocalDate?) {
+        _state.value = _state.value.copy(historyDay = day)
+    }
+
+    fun historyStepDay(delta: Int) {
+        val current = _state.value
+        val base = current.historyDay ?: current.now?.localDate ?: nowProvider().localDate
+        _state.value = current.copy(historyDay = base.addDays(delta))
+    }
+
     fun openAddMeal() = openEditMeal(null)
 
     fun openAddWeight() = openEditWeight(null)
@@ -962,7 +1117,7 @@ class MainState(
         }
         dataGateway.write(
             DataFileKind.JSON_BACKUP,
-            DataFileKind.JSON_BACKUP.defaultName,
+            backupExportName(nowProvider()),
             json.toByteArray(Charsets.UTF_8),
         ) { result -> handleDataWrite(DataFileKind.JSON_BACKUP, result) }
     }
@@ -1022,6 +1177,8 @@ class MainState(
                 settingsForm = SettingsForm.open(settings)
                     .setHealthStatus(initialHealthStatus())
                     .setDataStatus("records cleared"),
+                historyDay = null,
+                settingsPage = SettingsPage.DATA,
             )
             refresh()
         } else {
@@ -1038,6 +1195,9 @@ class MainState(
                 onboarding = OnboardingForm.open(fresh),
                 screen = ScreenKind.ONBOARDING,
                 historyTab = HistoryTab.MEALS,
+                historyDay = null,
+                settingsPage = SettingsPage.INDEX,
+                datePicker = null,
             )
             refresh()
         }

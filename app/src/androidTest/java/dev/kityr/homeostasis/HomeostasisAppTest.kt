@@ -1,8 +1,13 @@
 package dev.kityr.homeostasis
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.up
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import dev.kityr.homeostasis.data.store.AndroidSqlDriverFactory
@@ -27,7 +33,9 @@ import dev.kityr.homeostasis.ui.state.DataFileGateway
 import dev.kityr.homeostasis.ui.state.DataFileKind
 import dev.kityr.homeostasis.ui.state.DataReadResult
 import dev.kityr.homeostasis.ui.state.DataWriteResult
+import dev.kityr.homeostasis.ui.state.HistoryTab
 import dev.kityr.homeostasis.ui.state.MainState
+import dev.kityr.homeostasis.ui.state.historyVisible
 import dev.kityr.homeostasis.ui.theme.HomeostasisTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -129,6 +137,31 @@ class HomeostasisAppTest {
         }
     }
 
+    private fun openSettingsMenu() {
+        composeRule.onNodeWithTag("nav-settings").performClick()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+    }
+
+    private fun openSettingsPage(key: String) {
+        composeRule.onNodeWithTag("settings-menu-$key").performClick()
+    }
+
+    private fun pickBirthDate(yearSteps: Int, monthSteps: Int, day: Int) {
+        composeRule.onNodeWithTag("settings-field-0").performClick()
+        composeRule.onNodeWithTag("date-picker-panel").assertIsDisplayed()
+        repeat(yearSteps) { composeRule.onNodeWithTag("date-picker-year-forward10").performClick() }
+        repeat(monthSteps) { composeRule.onNodeWithTag("date-picker-month-next").performClick() }
+        composeRule.onNodeWithTag("date-picker-day-$day").performClick()
+        composeRule.onNodeWithTag("date-picker-confirm").performClick()
+        composeRule.onNodeWithTag("date-picker-panel").assertDoesNotExist()
+    }
+
+    private fun undoBirthYearSteps(yearSteps: Int) {
+        composeRule.onNodeWithTag("settings-field-0").performClick()
+        repeat(yearSteps) { composeRule.onNodeWithTag("date-picker-year-back10").performClick() }
+        composeRule.onNodeWithTag("date-picker-confirm").performClick()
+    }
+
     @Test
     fun shellShowsDashboardAndNav() {
         setApp(newState())
@@ -188,7 +221,7 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("sheet-panel").assertDoesNotExist()
         composeRule.onNodeWithTag("nav-settings").performClick()
         composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
-        composeRule.onNodeWithText("PROFILE").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-menu-profile").assertIsDisplayed()
         composeRule.onNodeWithTag("nav-history").performClick()
         composeRule.onNodeWithTag("screen-history").assertIsDisplayed()
         composeRule.onNodeWithText("no entries yet").assertIsDisplayed()
@@ -284,31 +317,38 @@ class HomeostasisAppTest {
     fun settingsValidationSaveAndCancel() {
         val state = newState()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+        openSettingsMenu()
+        openSettingsPage("profile")
         composeRule.onNodeWithText("PROFILE").assertIsDisplayed()
         composeRule.onNodeWithTag("settings-save").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("settings-field-0").performScrollTo()
-            .performTextClearance()
-        composeRule.onNodeWithTag("settings-field-0").performTextInput("2030-01-01")
+        pickBirthDate(yearSteps = 4, monthSteps = 0, day = 1)
+        assertEquals("2030-01-01", state.state.value.settingsForm!!.fieldText(0))
         composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithText("! birth date cannot be in the future").assertIsDisplayed()
         assertEquals(dev.kityr.homeostasis.ui.state.ScreenKind.SETTINGS, state.state.value.screen)
 
-        composeRule.onNodeWithTag("settings-field-0").performScrollTo()
-            .performTextClearance()
-        composeRule.onNodeWithTag("settings-field-0").performTextInput("1992-05-06")
-        composeRule.onNodeWithTag("settings-units-imperial").performScrollTo().performClick()
+        undoBirthYearSteps(4)
+        composeRule.onNodeWithTag("settings-field-0").performClick()
+        repeat(2) { composeRule.onNodeWithTag("date-picker-year-forward").performClick() }
+        repeat(4) { composeRule.onNodeWithTag("date-picker-month-next").performClick() }
+        composeRule.onNodeWithTag("date-picker-day-6").performClick()
+        composeRule.onNodeWithTag("date-picker-confirm").performClick()
+        composeRule.onNodeWithTag("settings-back").performClick()
+        openSettingsPage("units")
+        composeRule.onNodeWithTag("settings-units-imperial").performClick()
         composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
         composeRule.onNodeWithText("homeostasis").assertIsDisplayed()
         val s = state.state.value
         assertEquals(Units.IMPERIAL, s.settings.units)
         assertEquals(1992, s.settings.profile.birthDate.year)
+        assertEquals(5, s.settings.profile.birthDate.month)
+        assertEquals(6, s.settings.profile.birthDate.day)
 
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("settings-units-metric").performScrollTo().performClick()
+        openSettingsMenu()
+        openSettingsPage("units")
+        composeRule.onNodeWithTag("settings-units-metric").performClick()
         composeRule.onNodeWithTag("settings-cancel").performClick()
         composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
         assertEquals(Units.IMPERIAL, state.state.value.settings.units)
@@ -318,21 +358,36 @@ class HomeostasisAppTest {
     fun settingsCardsAiAndHealthStatus() {
         val state = newState()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        for (label in listOf("PROFILE", "HEALTH", "GOAL", "UNITS", "CALORIES", "FASTING", "VLM ANALYSIS", "DATA")) {
-            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        openSettingsMenu()
+        val pages = listOf(
+            "profile" to "PROFILE",
+            "features" to "FEATURES",
+            "health" to "HEALTH",
+            "goal" to "GOAL",
+            "units" to "UNITS",
+            "calories" to "CALORIES",
+            "fasting" to "FASTING",
+            "vlm" to "VLM ANALYSIS",
+            "data" to "DATA",
+        )
+        for ((key, label) in pages) {
+            openSettingsPage(key)
+            composeRule.onNodeWithText(label).assertIsDisplayed()
+            if (key == "health") {
+                composeRule.onNodeWithText("platform unavailable on this device")
+                    .assertIsDisplayed()
+            }
+            if (key == "vlm") {
+                composeRule.onNodeWithTag("ai-test").performClick()
+                composeRule.onNodeWithText("offline:", substring = true).assertIsDisplayed()
+            }
+            if (key == "data") {
+                composeRule.onNodeWithTag("data-import-zero").performClick()
+                composeRule.onNodeWithTag("data-status")
+                    .assertTextContains("file picker unavailable")
+            }
+            if (key != "data") composeRule.onNodeWithTag("settings-back").performClick()
         }
-        composeRule.onNodeWithText("platform unavailable on this device")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag("ai-test").performScrollTo().performClick()
-        composeRule.onNodeWithText("offline:", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
-
-        composeRule.onNodeWithTag("data-import-zero").performScrollTo().performClick()
-        composeRule.onNodeWithTag("data-status").performScrollTo()
-            .assertTextContains("file picker unavailable")
     }
 
     @Test
@@ -348,14 +403,13 @@ class HomeostasisAppTest {
         val state = MainState(store, { fixedNow }, dataGateway = gateway)
         state.load()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("data-restore-backup").performScrollTo().performClick()
+        openSettingsMenu()
+        openSettingsPage("data")
+        composeRule.onNodeWithTag("data-restore-backup").performClick()
         composeRule.onNodeWithText("tap restore backup again to replace all data")
-            .performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithTag("data-restore-backup").performScrollTo().performClick()
+        composeRule.onNodeWithTag("data-restore-backup").performClick()
         composeRule.onNodeWithText("backup restored:", substring = true)
-            .performScrollTo()
             .assertIsDisplayed()
         assertEquals(1, store.meals().items.size)
         assertEquals(1, state.state.value.meals.size)
@@ -388,9 +442,10 @@ class HomeostasisAppTest {
     fun settingsCalorieRoundingToggleSaves() {
         val state = newState()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
+        openSettingsMenu()
+        openSettingsPage("calories")
         assertTrue(state.state.value.settings.roundCaloriesUp)
-        composeRule.onNodeWithTag("settings-rounding-exact").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-rounding-exact").performClick()
         composeRule.onNodeWithTag("settings-save").performClick()
         assertTrue(!state.state.value.settings.roundCaloriesUp)
     }
@@ -401,8 +456,12 @@ class HomeostasisAppTest {
         setApp(state)
         composeRule.onNodeWithTag("screen-onboarding").assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 1 / 4")
-        composeRule.onNodeWithTag("onboarding-field-0").performTextClearance()
-        composeRule.onNodeWithTag("onboarding-field-0").performTextInput("1992-05-06")
+        composeRule.onNodeWithTag("onboarding-field-0").performClick()
+        composeRule.onNodeWithTag("date-picker-panel").assertIsDisplayed()
+        repeat(2) { composeRule.onNodeWithTag("date-picker-year-forward").performClick() }
+        repeat(4) { composeRule.onNodeWithTag("date-picker-month-next").performClick() }
+        composeRule.onNodeWithTag("date-picker-day-6").performClick()
+        composeRule.onNodeWithTag("date-picker-confirm").performClick()
         composeRule.onNodeWithTag("onboarding-sex-female").performClick()
         composeRule.onNodeWithTag("onboarding-next").performClick()
         composeRule.onNodeWithTag("onboarding-step").assertTextContains("setup 2 / 4")
@@ -433,8 +492,9 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("nav-home").assertIsDisplayed()
         assertTrue(state.state.value.settings.onboardingComplete)
 
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("data-setup-wizard").performScrollTo().performClick()
+        openSettingsMenu()
+        openSettingsPage("data")
+        composeRule.onNodeWithTag("data-setup-wizard").performClick()
         composeRule.onNodeWithTag("screen-onboarding").assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding-cancel").performClick()
         composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
@@ -445,9 +505,10 @@ class HomeostasisAppTest {
     fun dataResetRequiresTypedConfirmation() {
         val state = populatedState()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("data-reset").performScrollTo().performClick()
-        composeRule.onNodeWithTag("data-status").performScrollTo()
+        openSettingsMenu()
+        openSettingsPage("data")
+        composeRule.onNodeWithTag("data-reset").performClick()
+        composeRule.onNodeWithTag("data-status")
             .assertTextContains("type RESET to confirm data reset")
         assertTrue(state.state.value.meals.isNotEmpty())
 
@@ -455,7 +516,7 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("settings-field-11").performScrollTo()
             .performTextInput("RESET")
         composeRule.onNodeWithTag("data-reset").performScrollTo().performClick()
-        composeRule.onNodeWithTag("data-status").performScrollTo()
+        composeRule.onNodeWithTag("data-status")
             .assertTextContains("records cleared")
         assertTrue(state.state.value.meals.isEmpty())
         assertTrue(state.state.value.weights.isEmpty())
@@ -474,10 +535,11 @@ class HomeostasisAppTest {
     fun featureTogglesHideSectionsAcrossScreens() {
         val state = populatedState()
         setApp(state)
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithTag("settings-feature-fasting").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings-feature-weighing").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings-feature-calories").performScrollTo().performClick()
+        openSettingsMenu()
+        openSettingsPage("features")
+        composeRule.onNodeWithTag("settings-feature-fasting").performClick()
+        composeRule.onNodeWithTag("settings-feature-weighing").performClick()
+        composeRule.onNodeWithTag("settings-feature-calories").performClick()
         composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithTag("screen-settings").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard-empty").assertIsDisplayed()
@@ -495,16 +557,14 @@ class HomeostasisAppTest {
         composeRule.onNodeWithTag("stats-weight-chart").assertDoesNotExist()
         composeRule.onNodeWithTag("stats-intake-bars").assertDoesNotExist()
 
-        composeRule.onNodeWithTag("nav-settings").performClick()
-        composeRule.onNodeWithText("GOAL").assertDoesNotExist()
-        composeRule.onNodeWithText("HEALTH").assertDoesNotExist()
-        composeRule.onNodeWithText("CALORIES").assertDoesNotExist()
-        composeRule.onNodeWithText("FASTING").assertDoesNotExist()
-        composeRule.onNodeWithText("VLM ANALYSIS").assertDoesNotExist()
-        composeRule.onNodeWithText("DATA").performScrollTo().assertIsDisplayed()
-
-        composeRule.onNodeWithTag("settings-feature-calories").performScrollTo().performClick()
-        composeRule.onNodeWithTag("settings-feature-weighing").performScrollTo().performClick()
+        openSettingsMenu()
+        for (hidden in listOf("goal", "health", "calories", "fasting", "vlm")) {
+            composeRule.onNodeWithTag("settings-menu-$hidden").assertDoesNotExist()
+        }
+        composeRule.onNodeWithTag("settings-menu-data").assertIsDisplayed()
+        openSettingsPage("features")
+        composeRule.onNodeWithTag("settings-feature-calories").performClick()
+        composeRule.onNodeWithTag("settings-feature-weighing").performClick()
         composeRule.onNodeWithTag("settings-save").performClick()
         composeRule.onNodeWithTag("log-meal").assertIsDisplayed()
         composeRule.onNodeWithTag("log-weigh-in").assertIsDisplayed()
@@ -514,9 +574,121 @@ class HomeostasisAppTest {
     @Test
     fun settingsFocusScrollsFocusedFieldWithKeyboard() {
         setApp(newState())
-        composeRule.onNodeWithTag("nav-settings").performClick()
+        openSettingsMenu()
+        openSettingsPage("vlm")
         composeRule.onNodeWithTag("settings-field-9").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings-field-9").assertIsDisplayed()
     }
+    @Test
+    fun settingsMenuNavigationAndSystemBack() {
+        val state = newState()
+        setApp(state)
+        openSettingsMenu()
+        composeRule.onNodeWithTag("settings-menu-profile").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-menu-data").assertIsDisplayed()
+
+        openSettingsPage("profile")
+        composeRule.onNodeWithTag("settings-back").assertIsDisplayed()
+        assertEquals(dev.kityr.homeostasis.ui.state.SettingsPage.PROFILE, state.state.value.settingsPage)
+        Espresso.pressBack()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings-menu-profile").assertIsDisplayed()
+        assertEquals(dev.kityr.homeostasis.ui.state.SettingsPage.INDEX, state.state.value.settingsPage)
+        assertEquals(dev.kityr.homeostasis.ui.state.ScreenKind.SETTINGS, state.state.value.screen)
+
+        openSettingsPage("data")
+        composeRule.onNodeWithTag("settings-back").performClick()
+        composeRule.onNodeWithTag("settings-menu-data").assertIsDisplayed()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun historyDayNavigatorStepsFiltersAndPicks() {
+        val state = populatedState()
+        val today = state.state.value.now!!.localDate
+        setApp(state)
+        composeRule.onNodeWithTag("nav-history").performClick()
+        composeRule.onNodeWithTag("history-day-center").assertTextContains("all days")
+        composeRule.onNodeWithTag("history-item-0").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("history-day-prev").performClick()
+        assertEquals(today.addDays(-1), state.state.value.historyDay)
+        composeRule.onNodeWithTag("history-day-center")
+            .assertTextContains(today.addDays(-1).format())
+        assertEquals(
+            1,
+            historyVisible(
+                state.state.value.history,
+                HistoryTab.MEALS,
+                state.state.value.historyDay,
+            ).size,
+        )
+        composeRule.onNodeWithText("650 kcal", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("420 kcal", substring = true).assertDoesNotExist()
+
+        composeRule.onNodeWithTag("history-day-prev").performClick()
+        composeRule.onNodeWithText("no entries on this day").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("history-day-center").performClick()
+        composeRule.onNodeWithTag("date-picker-panel").assertIsDisplayed()
+        composeRule.onNodeWithTag("date-picker-all-days").performClick()
+        assertNull(state.state.value.historyDay)
+        composeRule.onNodeWithTag("history-day-center").assertTextContains("all days")
+        composeRule.onNodeWithText("420 kcal", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("history-day-center").performClick()
+        composeRule.onNodeWithTag("date-picker-confirm").performClick()
+        assertEquals(today, state.state.value.historyDay)
+        composeRule.onNodeWithTag("history-day-center").assertTextContains(today.format())
+        composeRule.onNodeWithText("420 kcal", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("650 kcal", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun pressFeedbackExposesPressedStateOnButtonChipAndNav() {
+        val state = newState()
+        setApp(state)
+        val idle = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "idle")
+        val pressed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "pressed")
+        val mealButton = composeRule.onNodeWithTag("log-meal")
+        mealButton.assert(idle)
+        mealButton.performTouchInput {
+            down(center)
+            advanceEventTime(200)
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(100)
+        mealButton.assert(pressed)
+        mealButton.performTouchInput { up() }
+        composeRule.waitForIdle()
+        mealButton.assert(idle)
+        composeRule.onNodeWithTag("sheet-cancel").performClick()
+
+        val nav = composeRule.onNodeWithTag("nav-settings")
+        nav.performTouchInput {
+            down(center)
+            advanceEventTime(200)
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(100)
+        nav.assert(pressed)
+        nav.performTouchInput { up() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("screen-settings").assertIsDisplayed()
+
+        openSettingsPage("features")
+        val chip = composeRule.onNodeWithTag("settings-feature-fasting")
+        chip.performTouchInput {
+            down(center)
+            advanceEventTime(200)
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(100)
+        chip.assert(pressed)
+        chip.performTouchInput { up() }
+        composeRule.waitForIdle()
+        chip.assert(idle)
+    }
+
 }

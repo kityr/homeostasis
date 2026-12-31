@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.kityr.homeostasis.ui.components.TuiButton
@@ -42,8 +44,12 @@ fun HistoryScreen(state: UiState, mainState: MainState) {
     val features = state.settings.features
     val tabs = enabledHistoryTabs(features)
     val activeTab = if (state.historyTab in tabs) state.historyTab else tabs.firstOrNull()
-    val visible = activeTab?.let { historyVisible(state.history, it) } ?: emptyList()
-    val hasMore = activeTab?.let { historyHasMore(state.history, it) } == true
+    val visible = activeTab?.let {
+        historyVisible(state.history, it, state.historyDay)
+    } ?: emptyList()
+    val hasMore = activeTab?.let {
+        historyHasMore(state.history, it, state.historyDay)
+    } == true
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -53,97 +59,158 @@ fun HistoryScreen(state: UiState, mainState: MainState) {
         Column(
             modifier = Modifier
                 .widthIn(max = HomeostasisDimens.maxContentWidth)
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(
-                    start = HomeostasisDimens.pagePad,
-                    end = HomeostasisDimens.pagePad,
-                    top = HomeostasisDimens.topPad,
-                    bottom = HomeostasisDimens.bottomPad,
-                ),
-            verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+                .fillMaxSize(),
         ) {
-            Text("history", style = WordmarkStyle, color = HomeostasisColors.bright)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .padding(
+                        start = HomeostasisDimens.pagePad,
+                        end = HomeostasisDimens.pagePad,
+                        top = HomeostasisDimens.topPad,
+                        bottom = HomeostasisDimens.bottomPad,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+            ) {
+                Text("history", style = WordmarkStyle, color = HomeostasisColors.bright)
 
+                if (tabs.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+                    ) {
+                        if (features.calories) {
+                            TuiButton(
+                                label = "+ meal",
+                                primary = false,
+                                onClick = mainState::openAddMeal,
+                                modifier = Modifier.weight(1f),
+                                testTag = "history-add-meal",
+                            )
+                        }
+                        if (features.weighing) {
+                            TuiButton(
+                                label = "+ weigh-in",
+                                primary = false,
+                                onClick = mainState::openAddWeight,
+                                modifier = Modifier.weight(1f),
+                                testTag = "history-add-weight",
+                            )
+                        }
+                        if (features.fasting) {
+                            TuiButton(
+                                label = "+ add fast",
+                                primary = false,
+                                onClick = mainState::openAddFast,
+                                modifier = Modifier.weight(1f),
+                                testTag = "history-add-fast",
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        tabs.forEach { tab ->
+                            val selected = tab == activeTab
+                            TuiChip(
+                                label = historyTabLabel(tab),
+                                selected = selected,
+                                onClick = { mainState.setHistoryTab(tab) },
+                                modifier = Modifier.weight(1f),
+                                testTag = "history-tab-${historyTabLabel(tab)}",
+                            )
+                        }
+                    }
+                }
+
+                if (tabs.isEmpty()) {
+                    Text(
+                        "no features enabled",
+                        style = BodyStyle,
+                        color = HomeostasisColors.muted,
+                        modifier = Modifier.testTag("history-empty"),
+                    )
+                } else if (visible.isEmpty()) {
+                    Text(
+                        if (state.historyDay != null) "no entries on this day" else "no entries yet",
+                        style = BodyStyle,
+                        color = HomeostasisColors.muted,
+                        modifier = Modifier.testTag("history-empty"),
+                    )
+                } else {
+                    visible.forEachIndexed { index, item ->
+                        HistoryRow(item, index, mainState)
+                    }
+                }
+
+                if (hasMore) {
+                    Text(
+                        "showing latest $HISTORY_MAX_VISIBLE entries",
+                        style = DetailStyle,
+                        color = HomeostasisColors.muted,
+                        modifier = Modifier.testTag("history-more"),
+                    )
+                }
+            }
             if (tabs.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
-                ) {
-                    if (features.calories) {
-                        TuiButton(
-                            label = "+ meal",
-                            primary = false,
-                            onClick = mainState::openAddMeal,
-                            modifier = Modifier.weight(1f),
-                            testTag = "history-add-meal",
-                        )
-                    }
-                    if (features.weighing) {
-                        TuiButton(
-                            label = "+ weigh-in",
-                            primary = false,
-                            onClick = mainState::openAddWeight,
-                            modifier = Modifier.weight(1f),
-                            testTag = "history-add-weight",
-                        )
-                    }
-                    if (features.fasting) {
-                        TuiButton(
-                            label = "+ add fast",
-                            primary = false,
-                            onClick = mainState::openAddFast,
-                            modifier = Modifier.weight(1f),
-                            testTag = "history-add-fast",
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    tabs.forEach { tab ->
-                        val selected = tab == activeTab
-                        TuiChip(
-                            label = historyTabLabel(tab),
-                            selected = selected,
-                            onClick = { mainState.setHistoryTab(tab) },
-                            modifier = Modifier.weight(1f),
-                            testTag = "history-tab-${historyTabLabel(tab)}",
-                        )
-                    }
-                }
+                HistoryDayBar(state, mainState)
             }
+        }
+    }
+}
 
-            if (tabs.isEmpty()) {
-                Text(
-                    "no features enabled",
-                    style = BodyStyle,
-                    color = HomeostasisColors.muted,
-                    modifier = Modifier.testTag("history-empty"),
-                )
-            } else if (visible.isEmpty()) {
-                Text(
-                    "no entries yet",
-                    style = BodyStyle,
-                    color = HomeostasisColors.muted,
-                    modifier = Modifier.testTag("history-empty"),
-                )
-            } else {
-                visible.forEachIndexed { index, item ->
-                    HistoryRow(item, index, mainState)
-                }
-            }
-
-            if (hasMore) {
-                Text(
-                    "showing latest $HISTORY_MAX_VISIBLE entries",
-                    style = DetailStyle,
-                    color = HomeostasisColors.muted,
-                    modifier = Modifier.testTag("history-more"),
+@Composable
+private fun HistoryDayBar(state: UiState, mainState: MainState) {
+    val dayLabel = state.historyDay?.format() ?: "all days"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(HomeostasisColors.background)
+            .drawBehind {
+                drawLine(
+                    color = HomeostasisColors.border,
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = HomeostasisDimens.borderWidth.toPx(),
                 )
             }
+            .padding(
+                start = HomeostasisDimens.pagePad,
+                end = HomeostasisDimens.pagePad,
+                top = 10.dp,
+                bottom = 10.dp,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(HomeostasisDimens.gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TuiButton(
+                label = "<",
+                primary = false,
+                onClick = { mainState.historyStepDay(-1) },
+                modifier = Modifier.weight(1f),
+                testTag = "history-day-prev",
+            )
+            TuiButton(
+                label = dayLabel,
+                primary = false,
+                onClick = mainState::openHistoryDatePicker,
+                modifier = Modifier.weight(2f),
+                testTag = "history-day-center",
+            )
+            TuiButton(
+                label = ">",
+                primary = false,
+                onClick = { mainState.historyStepDay(1) },
+                modifier = Modifier.weight(1f),
+                testTag = "history-day-next",
+            )
         }
     }
 }
