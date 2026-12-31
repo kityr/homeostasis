@@ -89,7 +89,22 @@ architecture or workflow changes.
   history day navigator), releasing as **0.5.0** together with the unreleased
   R4 (F4+F12) and R6 (F15+F16) work. Bump `appVersionName` only after R7
   lands: pushing a bumped version to `master` auto-tags and publishes.
-  Feedback items F1–F22 are tracked there with milestones and open decisions.
+  **R8 (F23–F26, 0.6.0)** is roadmapped after R7: energy-balance residual
+  detection with a neutral misreporting notice and an opt-in "ghost calories"
+  tracking-correction offset to the daily budget, with confounder guardrails
+  (water/glycogen/sodium, menstrual cycle, training, illness/meds/health
+  conditions). After R8, **R9 (F27–F29, 0.7.0)** covers a severe under-eating
+  warning, deferred-scope nutrition analysis (e.g. sodium flags), and an explicit
+  Health Connect active-calorie vs activity-multiplier TDEE source switch.
+  **R10 (F33–F34, 0.8.0)** schedules regular/scheduled backups to a local or
+  cloud folder (SAF tree / optional Drive API) and the standard Android
+  photo-picker flow (pick recent or take a photo) for VLM images. Scheduled
+  milestones map to releases: R7→0.5.0, R8→0.6.0, R9→0.7.0, R10→0.8.0;
+  **R11 (F30)**, **R12 (F31)**, and **R13 (F32)** are deferred-scope
+  placeholders with no fixed release (calculation-model review, cited/
+  quality-vetted in-app Knowledge section, hydration tracking; implementation
+  details to be decided later). Feedback items F1–F34 are tracked there with
+  milestones and open decisions.
 
 ## Build, test, lint (this machine)
 

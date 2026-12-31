@@ -7,7 +7,7 @@ specified in `SPEC.md`.
 
 | | |
 |---|---|
-| Milestone | **M0–M8 complete; R1–R6 complete; R7 (0.5.0) planned; F13+F17 deferred** |
+| Milestone | **M0–M8 complete; R1–R6 complete; R7 (0.5.0) planned; R8–R13 (F23–F34) roadmapped; F13+F17 deferred** |
 | Unit tests | **203 green** (`testDebugUnitTest`)
 | Build | debug ~15 MB / minified release ~1.9 MB APKs successful |
 | Lint | `:app:lintDebug` green (0 errors, 22 pre-existing dependency/icon warnings) |

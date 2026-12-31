@@ -85,7 +85,82 @@ Status: `todo` · `in progress` · `done` · `blocked` (note reason).
 > scheduled as R7 and ship together with the already-landed R4/R6 work in
 > **0.5.0**.
 
+### 10. Energy-balance tracking and misreporting correction ("ghost calories")
+- **F23** — Detect when reported calorie intake and observed weight change
+  tell different stories beyond a margin of error, and notify of possible
+  under- or over-reporting (energy-balance residual).
+- **F24** — When the discrepancy is stable/reliable, propose an optional
+  "ghost calories" offset: a visible tracking correction applied to the daily
+  calorie budget (cut for under-reporting, raised conservatively for
+  over-reporting), never mutating logged meals or budgets' safety clamps.
+- **F25** — Confounder-aware guardrails: water/glycogen/sodium shifts,
+  menstrual cycle, new training/creatine, illness, medications and health
+  conditions can mimic misreporting. Require persistence, show alternative
+  explanations, never diagnose, keep safety floors, offer atypical-day
+  handling.
+- **F26** — Research notes, spec, pure tests with synthetic data, UI/goldens,
+  and release as **0.6.0**.
+
+> F23–F26 (energy-balance / ghost calories) are scheduled as R8 after R7, and
+> ship as **0.6.0**.
+
+### 11. Intake safety and nutrition insight
+- **F27** — Display a warning when logged intake shows severe under-eating,
+  without shaming or diagnosing.
+- **F28** — Nutrition analysis (scope deferred): flag excessive nutrients
+  (e.g. sodium). Details to be decided later.
+
+### 12. Energy-calculation source choice
+- **F29** — Make the TDEE/energy source an explicit switch: activity-level
+  multiplier vs Health Connect active calories, and fix/compose the
+  "BMR + active calories" estimate properly (TEF, coverage, fallback,
+  visibility) instead of silently replacing the multiplier system.
+
+### 13. Calculation model review
+- **F30** — Calculation algorithm review (scope deferred): review options
+  for more modern/better calculation methods. Approach and criteria to be
+  decided later.
+
+### 14. Knowledge section
+- **F31** — In-app Knowledge section (scope deferred): a small bank of
+  simple nutrition-concept articles (IF, etc.), sourced from peer-reviewed
+  and internally vetted studies with quotes/citations. Editorial rules, UI,
+  and content format to be decided later.
+
+### 15. Hydration tracking
+- **F32** — Hydration tracking (scope deferred): potential future feature for
+  logging/monitoring fluid intake. Details to be decided later.
+
+> F27–F32 are requested alongside R8; F27/F29 sit in R9 (0.7.0), while F28,
+> R11 (calculation review), R12 (Knowledge section) and R13 (hydration
+> tracking) are placeholders with implementation details deferred to a later
+> scoping pass. The scheduled milestones run R7–R10 → 0.5.0–0.8.0 and the
+> deferred placeholders follow as R11–R13.
+
+### 16. Backup automation and VLM image picking
+- **F33** — Regular/scheduled backups: automatically write the JSON backup on
+  a schedule to a user-chosen location — local folder or a cloud service
+  (Google Drive, Nextcloud, OneDrive, etc.) — plus “back up now”, retention of
+  recent timestamped copies, and last-backup status in Settings → Data.
+  Today backup is manual-only export/import; the app is otherwise local-only
+  with no accounts or cloud sync.
+- **F34** — VLM image picking UX: replace the SAF document picker
+  (`ActivityResultContracts.OpenDocument` with `image/*`) with Android’s
+  standard photo picker dialog (`ActivityResultContracts.PickVisualMedia`),
+  which shows recent pictures and offers a “take a photo” entry (with a
+  separate `TakePicture` fallback where the picker lacks it), so the user can
+  pick a recent picture or capture a new one in one standard Android flow
+  instead of browsing the file system.
+
+> F33–F34 are scheduled as R10 (0.8.0) after R9; they are independent of the
+> energy/calculation work, so F34 may be pulled into an earlier release if
+> desired, but the scheduled default is 0.8.0.
+
 ## Milestones
+
+Scheduled milestones map one-to-one to releases: R7 → 0.5.0, R8 → 0.6.0,
+R9 → 0.7.0, R10 → 0.8.0. R11–R13 are deferred-scope placeholders with no fixed
+release and no version assigned.
 
 ### R1 — Trustworthy baseline (CI + bug audit) ✅
 **Goal:** make regressions visible before touching behaviour.
@@ -316,6 +391,357 @@ settings fit without a long scroll; every pressable control responds visually;
 history can be navigated by day; JVM + instrumented/golden tests green;
 `v0.5.0` published with the R4/R6/R7 contents.
 
+### R8 — Ghost calories: energy-balance residual and misreporting correction (release 0.6.0)
+**Goal:** when logged intake and weight trend disagree beyond noise for long
+enough to be trusted, tell the user plainly (no shaming, no medical claims)
+and offer a stable, reversible "ghost calories" offset to the daily budget.
+Status: todo. Ships as `0.6.0` after R7/0.5.0; coordinate F20 (settings IA) so
+the new settings block lands in the new structure.
+
+**Why this is not just adaptive TDEE (and the key epistemic limit).** An
+energy-balance residual cannot distinguish "I under-reported 300 kcal/day"
+from "my formula TDEE is 300 kcal/day too high" or "my NEAT/adaptive
+thermogenesis lowered my burn". MacroFactor resolves this by treating the
+residual as an *expenditure* estimate; the "ghost calories" framing instead
+attributes it to *tracking*. Pick one ledger only — applying both an adaptive
+TDEE correction *and* a ghost offset would double-count the same discrepancy.
+Recommendation: keep the existing formula/Health TDEE as the baseline and
+make the ghost offset a separate, visible, opt-in **tracking correction**
+ledger; if the app later gains an adaptive-expenditure mode, that mode
+supersedes ghost calories (documented in `SPEC.md`).
+
+**Core estimator (pure `domain/expenditure`).** Reuse the Kalman local-linear
+trend (already `σ_w = 0.35 kg`, `σ_r = 0.03 kg/day²`), the local-day meal
+bucketing used by stats, and `DAILY_DELTA_PER_RATE = 7700/7` from
+`domain/goal`.
+
+For a window ending **yesterday** (today is incomplete and must never enter):
+```
+observed_rate = (trend_weight_end − trend_weight_start) / days      // kg/day
+predicted_rate = (mean_logged_intake − tdee_model) / 7700          // kg/day
+ghost_kcal_per_day = (observed_rate − predicted_rate) × 7700
+```
+- Positive ghost = weight is falling less / rising more than logs predict →
+  likely **under-reported intake** (or overestimated expenditure) → budget cut.
+- Negative ghost = weight falling more / rising less than logs predict →
+  likely **over-reported intake** (or underestimated expenditure) → budget
+  could rise (more conservative; under-reporting is far more common).
+- Mean intake must be averaged over exactly the same days the trend slope spans
+  (energy balance of two different periods is meaningless).
+- Windows: 14-day and 28-day primary, optional 42-day confirmation. Data
+  gates: 28d needs ≥ 21 logged meal days (75%) and ≥ 8 weigh-ins spanning
+  ≥ 14 days; 14d needs ≥ 10 logged days (70%) and ≥ 5 weigh-ins; no
+  unlogged gap > 3 consecutive days inside the window. Window ends yesterday.
+- Uncertainty: combine Kalman endpoint/rate covariance with a water-noise floor
+  (research says ±0.5 kg endpoints ≈ ±140 kcal/day over 28 days, worse over
+  14) and intake uncertainty (VLM/manual logs ~±10–15%/day; systematic bias
+  does not shrink with N). Notify only when `|ghost| ≥ max(100 kcal/day,
+  1.5 × SE)` and only after the persistence test below.
+- Stability state machine, evaluated on the weekly budget cycle: `NOISE` →
+  `SUSPECTED` (one window over threshold) → `STABLE_UNDER` / `STABLE_OVER`
+  (14d and 28d agree in sign and threshold, plus either 3 consecutive weekly
+  evaluations agree or the two halves of the 28-day window agree within ±50%).
+  Sign flips or large swings revert to `NOISE`. Report rounded (nearest 25 or
+  50 kcal/day) and as a range.
+- Sanity guards: `|ghost| > 40% of mean logged intake` or `> 1200 kcal/day`,
+  or an impossible implied expenditure, is a **data-quality** flag (unlogged
+  days, bad weigh-in), not a ghost-calorie suggestion. First evaluation
+  requires ≥ 14 days of history and is skipped right after starting a new
+  deficit (early water/glycogen loss and mixed-tissue energy density of
+  6000–6500 kcal/kg otherwise mimic over-reporting; sustained deficits can
+  lower TEE ~10–15% via adaptive thermogenesis, mimicking under-reporting).
+
+**Settings / budget mechanics (F24).** Additive settings JSON block with safe
+legacy defaults (follow the R3 `features` precedent; `SETTINGS_VERSION` stays
+1, backup v1 round-trips):
+```
+"ghost_calories": {
+  "mode": "suggest",          // off | suggest | apply (absent → suggest)
+  "offset_kcal_per_day": 0,   // signed; + ghost = cut, − ghost = raise
+  "applied_at": null,         // ISO local date/week of acceptance
+  "dismissed_until": null     // ISO local date for snoozing notices
+}
+```
+- Effective budget = baseline budget (including weekly lock) − ghost offset,
+  re-checked against the existing safety clamps (`min_safe_budget =
+  max(floor, 0.75 × TDEE)`, floors 1200 F / 1500 M). If the clamp binds, cap
+  the offset and show why; never silently breach the floor. Show the correction
+  as an explicit line in the budget breakdown ("tracking correction −250
+  kcal/day"), while stored meals/budget records stay exact and exports untouched.
+- Detection/notification on by default when calories + weighing are enabled
+  and the trend is `READY`; applying an offset is always explicit user opt-in.
+  Accepting mid-week recomputes that week's lock (record `applied_at`);
+  re-evaluation happens on the weekly cycle. If the stable estimate later
+  drifts (> 50 kcal/day) or disappears for 2 consecutive weeks, prompt to
+  update/remove rather than silently changing the target.
+
+**Notification and UI (F24, F26).** Neutral, non-shaming TUI copy (monochrome,
+no emoji/icon packs), e.g. "weight trend is ~300 kcal/day slower than your
+logs predict — possible unlogged snacks, or your burn estimate running high."
+Show estimate as a range with sample size ("21 logged days, 9 weigh-ins") and
+actions: `apply correction (−250 kcal/day)`, `not now`, `turn off`. Provide
+a compact card in the Stats/insights area and a one-time inline notice when a
+state becomes `STABLE_*` (final placement to confirm; F13 dashboard height is
+deferred, so avoid permanently growing the dashboard). Respect feature
+toggles and stale-trend status. Never label the user deceptive; include the
+alternative hypothesis and, when Health active calories are available, note
+that the logging hypothesis is strengthened. Add a clear "not a medical
+assessment" note.
+
+**Confounders and health conditions (F25).** Both the estimator and the UI
+must treat these as plausible mimics of misreporting:
+- Fluid/glycogen: sodium load, carbohydrate refeeds (3–4 g water per g
+  glycogen), creatine loading, DOMS/new exercise, menstrual cycle (luteal
+  water retention ~0.5–2 kg, up to 1–3 kg), illness/inflammation, alcohol,
+  sleep debt, gut contents, travel/heat, hydration; total body water swings
+  ±5% daily; ~84% of 2-week weight variance in free-living adults is fat-free
+  mass/water, not fat.
+- Metabolic/medical: hypothyroidism, Cushing's, PCOS/insulin resistance,
+  diabetes/insulin therapy, edema from cardiac/renal/hepatic disease,
+  malabsorption (celiac, IBD, bariatric surgery), pregnancy/lactation,
+  menopause, GLP-1 or other medication changes, adaptive thermogenesis
+  (~10–15% TEE reduction in sustained loss), spontaneous NEAT drops.
+- Logging artefacts: forgotten snacks/drinks/oils/sauces, portion/unit and
+  food-database errors, VLM estimate error (±20–30%/entry), weekend/holiday
+  drift, skipped or partial days, changing logging accuracy.
+Guardrails: require ≥ 2 weeks persistence and multi-window agreement; prefer
+slow step-change detection over single weigh-in reactions (Kalman outlier gate
+already rejects one-off jumps, and a water step should not be flagged);
+show a confounder checklist near the notice and advise waiting 1–2 weeks and
+rechecking logging before applying; allow a weigh-in to be marked "atypical"
+(see open decision on storage) and exclude/under-weight flagged days in
+residual windows while keeping them in history/trend; optional cycle-phase
+awareness (scope decision). No diagnostic logic, ever.
+
+**Research synthesis (sources consulted).**
+- Adaptive expenditure: MacroFactor expenditure V3 (stability/responsiveness
+trade-off, 3500 kcal/lb ≈ 78% fat/22% lean assumption, prediction-error
+updates, step-informed modifiers, ~4× target-rate initial-bias correction,
+~10–15% adaptive thermogenesis after loss) — https://macrofactor.com/expenditure-v3/ ,
+https://macrofactor.com/algorithm-accuracy/ ,
+https://macrofactor.com/expenditure-modifiers/ ,
+https://help.macrofactorapp.com/en/articles/26-how-should-i-interpret-changes-to-my-energy-expenditure .
+- Practical guards: Macros-Calculator PR #17 (window ends yesterday; mean
+intake over fitted days; clamp measured TDEE around BMR; gates ~10 weigh-ins,
+14-day span, 70% logged) — https://github.com/Abdulla1x/Macros-Calculator/pull/17 ;
+MacroWeb (multi-window 10–42 days weighted by logging completeness, Kalman +
+RTS smoother, blend to Mifflin until ~18 logged days/9 weigh-ins, wait 2 weeks
+on water shifts) — https://github.com/cghuisunshine/macrofactor .
+- Rolling-bias calibration: garmin-mcp-gt issue #24 (28-day window, 21 logged
+days/8 weigh-ins, bias = (actual − predicted) × 7700/days, water noise ≈
+±140 kcal/day, round to nearest 50, test tolerance ±50 noise-free / ±150 with
+±0.5 kg noise) — https://github.com/JamesWoolfenden/garmin-mcp-gt/issues/24 .
+- Misreporting screening: Goldberg cut-off (1.35 × BMR) / Black / McCrory and
+the DLW-derived TEE prediction equation (Nature Food 2025; reported intake
+vs TEE; under-reporting 20–70% vs over-reporting 2–10%) —
+https://link.springer.com/article/10.1038/s43016-024-01089-5 .
+- Physiology: Hall energy-balance model (fat/lean partitioning, glycogen and
+extracellular-fluid/sodium compartments, adaptive thermogenesis β_AT ≈ 0.14,
+τ_AT ≈ 14 days) — https://journals.physiology.org/doi/10.1152/ajpendo.00559.2009 ;
+2-week free-living weight variance mostly water/FFM —
+https://physoc.onlinelibrary.wiley.com/doi/full/10.14814/phy2.13336 .
+- Prior art concept: Kalman-filter data correction for intake/expenditure
+streams with root-cause likelihoods and user confirmation (US10585739 /
+US11119842).
+
+- [ ] **F23** Pure `domain/expenditure` estimator: windowed energy-balance
+      residual, data gates, uncertainty, stability state machine, sanity
+      clamp, fixed-`now` and fixed-offset tests. Synthetic vectors: true
+      burn 2400, logged 2000, true intake 2300 (+300 ghost) recovers +300
+      ±50 noise-free and ±150 with ±0.5 kg daily noise; no data → null;
+      water step-change → `NOISE`; over-reporting direction; gate/window
+      boundary cases (today partial day excluded, gaps, first-14-days rule).
+- [ ] **F24** Settings block, store/settings-JSON legacy defaults and backup
+      round-trip tests, budget integration with safety clamp capping and
+      explicit correction line, weekly-lock interaction on accept, state
+      machine persisted/recomputed, opt-in/dismiss/re-evaluate actions.
+- [ ] **F25** Confounder guardrails: step-change/water guards, confounder
+      checklist copy, alternative-hypothesis wording, atypical-day handling
+      (storage decision below), optional cycle scope, non-medical disclaimer.
+- [ ] **F26** Notification UI (Stats card + one-time dashboard notice), budget
+      breakdown line, settings controls (off/suggest/apply, remove offset),
+      UI tests for actions/state wording, refreshed goldens; update `SPEC.md`
+      (§4.x energy-balance/ghost algorithm, §7 budget breakdown + notice,
+      §3.2/§3.8), `VERSIONING.md` if settings shape notes change, `README.md`,
+      `PROGRESS.md`.
+- [ ] Release `0.6.0`: bump `appVersionName` to `0.6.0` (`versionCode
+      20000600`) last, after R7/0.5.0 and R8 are on `master`.
+
+**Exit:** with reliable synthetic/long-run data the app detects a stable
+under- or over-reporting residual, explains it neutrally with its uncertainty
+and confounders, and offers a reversible ghost-calorie offset that visibly
+adjusts the budget without breaching safety clamps or mutating records; water
+step-changes and sparse logging do not trigger suggestions; JVM +
+instrumented/golden tests green; `v0.6.0` published.
+
+### R9 — Intake safety, nutrition flags, and energy-source choice (release 0.7.0)
+**Goal:** protect against dangerously low reported intake and make the energy
+calculator honest about what it is using. Status: todo. Ships as `0.7.0`
+after R8/0.6.0 (can start independent pieces earlier if R8 slips).
+
+- [ ] **F27** Severe under-eating warning (display only). Detect when logged
+      intake over completed local days is severely low, distinct from planned
+      fasting or an incomplete log:
+      - Signals: a single fully-logged day below the existing intake floor
+        (1200 kcal F / 1500 kcal M) with a stronger tier when sustained over
+        3+ days or below ~50% of BMR/TDEE; rolling 3–7 day average below the
+        floor or far below BMR. Reuse `intakeFloorKcal` and BMR from
+        `domain/energy`; pure helper in a new `domain/safety` (or `domain/stats`)
+        with fixed `now` + offset tests.
+      - Must not false-alarm on: today (partial), days with no meal entries
+        (missing log ≠ zero intake), planned/extended fasting days when the
+        fasting feature is on, or very low user budgets prescribed by the app's
+        own clamp. Distinguish "no log" from "logged very little".
+      - UI: neutral, non-shaming, monochrome notice on dashboard/stats with
+        logged days and sample count, links to adjust goals/settings and to
+        the F31 Knowledge entry (or safety copy); dismiss/snooze with cooldown,
+        no blocking of logging, never auto-raise the budget. Avoid any
+        eating-disorder-shaming wording; include a "not medical advice, talk to
+        a clinician if this is unintentional or persistent" line. Respect
+        `features.calories`.
+      - Settings/state: snooze date or dismissed state stored additively
+        (legacy-safe defaults); pure thresholds documented in `SPEC.md`.
+- [ ] **F28** Nutrition analysis (scope deferred). Intent only: flag
+      excessive nutrient intake (e.g. sodium) from logged meals in a neutral,
+      estimate-aware way. Do not pre-design here — nutrient list, thresholds,
+      data model, confidence labelling, and UI are all to be decided in a
+      later scoping pass before implementation.
+- [ ] **F29** Health Connect active-calorie TDEE mode switch + correctness.
+      Current behaviour: `profile.healthConnect` plus any available active
+      calories silently switches `profileTdee` to `BMR + rolling active kcal`
+      (14-day mean, else 7-day median, else multiplier fallback), ignoring the
+      activity-level multiplier whenever data exists. Problems: the two models
+      are not equivalent — multiplier TDEE already includes activity + TEF
+      (and approximate NEAT), while Health Connect "active calories"
+      typically excludes BMR and often TEF, may miss non-wear time, and
+      wearables overestimate; BMR + active can therefore under- or
+      over-shoot, and the source can flip week to week. Also
+      `health.read_active_calories` exists but the active-calorie method is
+      not a user-visible choice. Add an additive `energy_source` setting
+      (`multiplier` default | `health_connect_active`, absent → current
+      behaviour or multiplier — decide), show the active source + coverage
+      (days with data / 14) in the UI, require sufficient coverage before
+      switching, handle TEF (~10% of intake or ×1.1 factor — decide), define
+      fallback policy (stay on multiplier until coverage good; never silently
+      swap mid-week lock), preview budget impact, and add pure tests for both
+      sources, sparse data, TEF composition, and settings/backup round-trips.
+      Keep `factors` explicit in copy: "activity level" vs "watch active
+      calories".
+- [ ] Tests/docs: pure safety/source tests, UI tests for warning tiers and
+      source display, refresh goldens, update `SPEC.md` §3.2/§4.1/§4.3/§7,
+      `VERSIONING.md` if settings schema changes, `PROGRESS.md`. Release
+      `0.7.0` (`versionCode 20000700`) last (F28 not required for this
+      release unless scoped by then).
+
+**Exit:** severely low logged intake triggers a calm, accurate warning that
+spares planned fasts/missing logs; the energy source is an explicit, visible
+switch with sane composition/fallback; F28 remains a deferred placeholder.
+
+### R10 — Scheduled backups and VLM photo picker (release 0.8.0)
+**Goal:** make backups a routine that does not depend on remembering to export,
+and match the standard Android image-picking experience for VLM meals. Status:
+todo. Ships as `0.8.0` after R9/0.7.0 (independent of R8/R9, so F34 may be
+pulled into an earlier release if desired); F33 is the larger platform piece
+and F34 is small and self-contained.
+
+- [ ] **F33** Scheduled/automatic backups. Keep backup format v1 and manual
+      export/restore untouched; add an opt-in schedule writing timestamped
+      `hs-*.json` backups to a destination chosen once by the user:
+      - Destination: prefer SAF persisted tree access
+        (`ACTION_OPEN_DOCUMENT_TREE` + `takePersistableUriPermission`) so any
+        local folder and any `DocumentsProvider` cloud (Google Drive,
+        Nextcloud, OneDrive, Proton Drive, etc.) works without in-app
+        accounts/OAuth and keeps the local-only stance. An explicit Google
+        Drive REST API option (sign-in, `appDataFolder` or chosen folder) is a
+        decision to confirm below — if chosen it must stay opt-in, revocable,
+        and store only the minimum account metadata locally.
+      - Scheduling: `WorkManager` periodic work (daily/weekly, configurable;
+        note its ≥15-minute minimum interval) with battery-not-low and,
+        for cloud destinations, unmetered-network constraints, backoff/retry,
+        catch-up after missed runs, reboot-safe, and a manual “back up now”.
+      - Retention: keep the newest N backups (e.g. 7/14/30) and prune only
+        files matching the generated `hs-*.json` pattern inside the chosen
+        destination; never touch unrelated files. Touch nothing if retention
+        is off. Surface last-backup time + result (success/failure reason)
+        in Settings → Data, and a non-intrusive failure notification.
+      - Settings JSON: additive `backup` block (`enabled`, `frequency`,
+        `destination_uri`, `retention_count`, `last_backup_at`, `last_error`)
+        with safe legacy defaults (absent → manual-only); destination URI and
+        permission loss must degrade to “manual export” with a clear status,
+        never crash. Backup body/version unchanged and existing restore paths
+        unchanged. Privacy note: backups contain health/profile data in plain
+        JSON — confirm whether to add optional password encryption (open
+        decision).
+      - Pure helpers for filename selection/pruning/scheduling decisions in
+        `domain/`/`platform/` with fixed-`now` tests; scheduler abstraction so
+        platform code needs no Android test runner; settings store/JSON/backup
+        round-trip tests; UI test for enabling/configuring the schedule and
+        the status readout. Backup controls live in the F20 settings structure
+        shipped in R7.
+- [ ] **F34** VLM image picker. `AndroidPlatformUi.pickImage` currently launches
+      `ActivityResultContracts.OpenDocument()` with `arrayOf("image/*")` — the
+      SAF document browser, not the photo picker. Replace it with
+      `ActivityResultContracts.PickVisualMedia` (`ImageOnly`) so the sheet
+      opens Android’s photo picker bottom sheet showing recent photos (and,
+      where the system provides it, a camera tile), backported through Google
+      Play services on API 26–32 when present (`isPhotoPickerAvailable`) and
+      falling back to `OpenDocument` otherwise. If the picker has no camera
+      entry on a device, add a separate “take a photo” action via
+      `ActivityResultContracts.TakePicture()` + a `FileProvider` cache URI
+      (no `CAMERA` permission needed when delegating to the system camera).
+      Copy/cache the chosen image the same way the current picker result is
+      consumed so VLM analysis is unchanged; handle cancel, config change, and
+      no-image-picker devices. Keep the description field and the existing
+      change-image affordance. Tests: platform contract/result tests and a UI
+      test for picking/cancelling; update `SPEC.md` VLM sheet section.
+- [ ] Tests/docs: F34 picker tests and F33 retention/scheduling/settings
+      tests; refresh any affected goldens; update `SPEC.md` §3.5/§3.7/§6 and
+      the VLM section, `VERSIONING.md` (settings shape note; backup v1 stays
+      unchanged), `README.md`, `PROGRESS.md`.
+- [ ] Release `0.8.0`: bump `appVersionName` to `0.8.0` (`versionCode
+      20000800`) last, after F33/F34 land on `master`.
+
+**Exit:** the VLM image flow opens the standard Android photo picker (recent /
+photo / camera where available); users can enable periodic backups to a local
+or cloud folder, retain a rolling set, see last-backup status, and restore those
+files with the existing restore flow; JVM + instrumented/golden tests green;
+`v0.8.0` published.
+
+### R11 — Calculation model review (scope deferred, no fixed release)
+**Goal:** later, review whether more modern/better calculation algorithms are
+worth adopting. Status: todo (details deferred).
+
+- [ ] **F30** Review options for modern/better calculation algorithms (BMR/
+      TDEE, weight trend, energy density, adaptive expenditure, etc.) and
+      decide whether/what to adopt. Approach, comparison criteria,
+      deliverables, and any follow-up implementation are to be defined when
+      this item is picked up.
+
+**Exit:** a scoping note exists; implementation details remain deferred until
+then.
+
+### R12 — Knowledge section (scope deferred, no fixed release)
+**Goal:** later, add an in-app Knowledge section with a small bank of simple
+articles on key nutrition concepts (e.g. IF), sourced from peer-reviewed and
+internally vetted studies with quotes/citations. Status: todo (details
+deferred).
+
+- [ ] **F31** Knowledge section. Editorial policy, source-vetting rules,
+      article list, storage format, UI, and update process are all to be
+      designed later; only the intent is recorded now.
+
+**Exit:** the feature is scoped and designed before implementation begins.
+
+### R13 — Hydration tracking (scope deferred, no fixed release)
+**Goal:** later, consider hydration tracking as a potential part of the app.
+Status: todo (details deferred).
+
+- [ ] **F32** Hydration tracking. Scope, data model, UI, and interaction with
+      existing features (nutrition, weight/water-weight, reminders) are to be
+      decided later; only the intent is recorded now.
+
+**Exit:** the feature is scoped and designed before implementation begins.
+
 ## Dependencies and suggested order
 
 1. **R1** first: CI and the weight-delete regression make every later change
@@ -330,6 +756,26 @@ history can be navigated by day; JVM + instrumented/golden tests green;
    it for the history day bar; F21 touches shared primitives, so do it before
    refreshing goldens/screens in F20/F22. Bump `appVersionName` only after all
    R7 items land.
+7. **R8** ships 0.6.0 after R7: F23's pure estimator is independent and can be
+   built/tested first; F24 depends on the F20 settings structure and existing
+   budget/weekly-lock code; F25 needs the F23 state machine; F26 last. Decide
+   the ledger/double-counting policy before writing the estimator.
+8. **R9** ships 0.7.0 after R8: F27 (under-eating warning) and F29 (energy
+   source switch) are independent of F23 and can land early; F28 is a deferred
+   placeholder whose details are to be scoped later. F29 overlaps with R8's
+   residual attribution (which TDEE is the baseline) — settle the
+   energy-source policy before F23/F24 tuning.
+9. **R10** ships 0.8.0 after R9: F34 (photo picker) is independent and can
+   land first; F33 (scheduled backups) depends on the F18 timestamped backup
+   names (R7) for retention pruning and on the F20 settings structure from R7
+   for its controls.
+10. **R11** is a deferred-scope review item; pick it up before committing to
+    any calculation changes.
+11. **R12** Knowledge section is independent of the energy/calc work; details
+    (editorial policy, content, format, UI) are deferred to a later scoping
+    pass.
+12. **R13** hydration tracking is a deferred-scope placeholder; scope it only
+    when/if prioritised.
 
 ## Decisions to confirm before/while building
 
@@ -357,6 +803,70 @@ history can be navigated by day; JVM + instrumented/golden tests green;
   input (user suggested either — bottom bar preferred); whether the selected
   day persists across tabs and how it interacts with `HISTORY_MAX_VISIBLE`;
   wrap or clamp at today; copy for a day with no entries.
+- **F23/F24 attribution and double counting:** confirm the recommendation —
+  ghost calories are a separate opt-in *tracking correction* line on top of the
+  existing formula/Health TDEE, not an adaptive-TDEE replacement, and the two
+  corrections never apply simultaneously. Also confirm neutral dual-hypothesis
+  wording ("possible under-reporting, or burn estimate running high") versus
+  asserting misreporting, and whether over-reporting suggestions should be
+  opt-in-only like under-reporting (recommended: yes, both explicit).
+- **F23 thresholds and windows:** proposed 14d + 28d windows (optional 42d),
+  gates ≥21 logged days + ≥8 weigh-ins for 28d and ≥10 + ≥5 for 14d, notify
+  at `|ghost| ≥ max(100 kcal/day, 1.5 × SE)`, 2–3 week persistence, round to
+  25 vs 50 kcal/day, sanity caps 40% of intake / 1200 kcal/day. Confirm or
+  loosen after testing on real data; also confirm the first-14-days and
+  new-deficit skip rule.
+- **F24 offset lifecycle:** whether accepting an offset applies it mid-week to
+  the current week's lock or starts the next week; how drift is handled
+  (prompt vs auto-suspend vs decay); whether the offset is capped at 25% of
+  TDEE or simply clamped by the existing safety floor; whether History/Stats
+  show the effective budget line or only dashboard/settings.
+- **F25 atypical weigh-ins and cycle tracking:** storing a per-weigh-in
+  "atypical" flag needs either a DB schema change (`SCHEMA_VERSION` bump +
+  migration, e.g. new column/table) or a settings-side list of flagged dates;
+  decide which, or ship MVP without flags and infer outliers purely from the
+  Kalman gate/step detection. Decide whether cycle-phase awareness is a
+  manual date flag, a small cycle log, or out of scope for R8.
+- **F26 notice placement:** Stats/insights card plus one-time inline dashboard
+  notice (recommended) vs settings-only or dashboard banner; confirm copy and
+  whether the notice is dismissible only with an explicit "not now" snooze
+  until the next weekly evaluation.
+- **F27 under-eating warning thresholds and copy:** confirm tiers (single
+  day below 1200/1500 vs sustained 3+ days vs <50% BMR/TDEE), whether the
+  warning shows numbers or only guidance, how planned fast days and
+  unlogged days are classified, snooze/cooldown length, and exact non-medical
+  wording incl. support/clinician note.
+- **F28 nutrition analysis:** deferred — open questions to be defined in a
+  later scoping pass.
+- **F29 energy-source switch:** default method (`multiplier` vs keep current
+  auto Health Connect behaviour), setting key shape (`energy_source`), TEF
+  handling (×1.1 factor vs +10% intake vs none), minimum coverage before
+  switching (e.g. ≥7/14 days), fallback policy on lost/short data, and
+  whether the activity-level field stays visible/greyed when Health Connect
+  active calories are selected.
+- **F30 calculation review:** deferred — scope, criteria, and deliverables
+  to be defined later.
+- **F31 Knowledge section:** deferred — editorial policy, source rules,
+  content, storage, and UI to be decided later.
+- **F32 hydration tracking:** deferred — scope, data model, UI, and feature
+  interactions to be defined in a later scoping pass.
+- **F33 backup destinations and scheduling:** confirm destination strategy —
+  SAF persisted tree only (covers local + Drive/Nextcloud/OneDrive without
+  accounts/OAuth) vs an explicit Google Drive REST API integration with
+  sign-in (breaks the no-accounts/local-only stance; needs scopes, token
+  storage, and a revocation story). Confirm backup cadence and constraints
+  (daily/weekly; unmetered-only for cloud; battery-not-low), retention count
+  and pruning scope (delete only generated `hs-*.json`), whether Zero exports
+  are included, whether to offer optional password encryption given backups
+  contain health data, and what happens on permission loss/
+  uninstalled-cloud-app (status + manual fallback).
+- **F34 VLM photo picker details:** confirm using Android Photo Picker
+  (`PickVisualMedia`) plus a separate “take a photo” action
+  (`TakePicture` + FileProvider) vs relying on the picker’s built-in camera
+  tile where present; whether one combined dialog (“choose picture / take a
+  photo / cancel”) or two separate buttons is clearest; how the picked image is
+  stored/persisted for the estimate call (cache copy vs URI); and fallback copy
+  when no photo picker is available (Google Play services backport missing).
 - **F13 dashboard height:** deferred indefinitely — user will propose a better
   element arrangement; do not compact the dashboard meanwhile.
 - **F17 spinning-wheel line:** deferred indefinitely — the F16 rewind effect is
