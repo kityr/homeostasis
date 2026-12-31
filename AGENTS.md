@@ -48,8 +48,8 @@ architecture or workflow changes.
   JSON backup + Zero import/export (ZipCrypto), Health Connect, SAF, VLM
   HTTP/image flows, design system, screens/sheets, typography, icon, splash.
 - Latest verification: 213 JVM unit tests, 47 instrumented tests including 9
-  golden screenshots on Pixel 7, lint, debug. Latest release: `v0.5.0`
-  (`versionName = "0.5.0"`, `versionCode = 20000500`) once published.
+  golden screenshots on Pixel 7, lint, debug. Latest published release: `v0.5.0`
+  (`versionName = "0.5.0"`, `versionCode = 20000500`).
 - Git remote `origin` is `https://github.com/kityr/homeostasis.git`; GitHub
   Actions CI (`.github/workflows/ci.yml`) runs unit tests, lint, and debug
   assemble on push/PR. Instrumented/golden tests remain device-local.
